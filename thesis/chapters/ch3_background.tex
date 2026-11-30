@@ -1,0 +1,85 @@
+\chapter{Background and Theoretical Foundations}
+\label{ch:background}
+
+This chapter describes the system that this dissertation improves, AT-RAG, and the models, metrics and statistical tests used in the later chapters. Facts about AT-RAG are taken from the paper~\cite{rezaei2024atrag} and checked against its released code.
+
+\section{Retrieval-Augmented Question Answering}
+\label{sec:bg-rag}
+
+Let $q$ be a question and $D$ a passage collection. A dense retriever encodes the question and every passage into unit vectors $\mathbf{e}_q$ and $\mathbf{e}_p$ and scores each passage by cosine similarity $s(q,p)=\mathbf{e}_q^{\top}\mathbf{e}_p$. One-step RAG retrieves the $k$ highest-scoring passages $d=\mathrm{Retriever}(q;D)$ and generates an answer $\hat a=\mathrm{LLM}(q,d)$. Multi-step RAG repeats retrieval and generation, carrying a context $c_i$ of earlier reasoning from one iteration to the next~\cite{rezaei2024atrag,trivedi2023ircot}.
+
+A \emph{filter} restricts the collection before ranking. If $A(q)\subseteq D$ is the set of passages a method allows for question $q$, the method retrieves the top $k$ passages of $A(q)$. Ranking can only return passages inside $A(q)$; any needed passage outside it is lost regardless of the ranker. This simple fact is the basis of the gold-availability analysis in \cref{sec:res-availability}.
+
+\section{AT-RAG}
+\label{sec:bg-atrag}
+
+AT-RAG~\cite{rezaei2024atrag} combines topic filtering with iterative reasoning. Its pipeline is shown in \cref{fig:atrag}.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=6mm and 7mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=9mm, text width=2.3cm, fill=gray!8},
+  key/.style={box, fill=orange!18},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}]
+\node[box] (q) {Query $q_i$};
+\node[key, right=of q] (t) {Topic model\\$t_i=f_\theta(q_i)$\\(one topic)};
+\node[key, right=of t] (r) {Retrieve top $k=5$\\within topic $t_i$};
+\node[box, right=of r] (c) {Chain of thought\\$c_i$ (accumulated)};
+\node[box, below=10mm of c] (g) {Answer\\$\hat a_i=\mathrm{LLM}(q,d_i,c_{1:i})$};
+\node[box, left=of g] (h) {Hallucination and usefulness graders};
+\node[box, left=of h] (w) {Rewrite query\\$q_{i+1}$};
+\node[box, below=8mm of h, text width=3cm, fill=green!10] (out) {Return $\hat a_i$\\(or $\hat a_N$ at the cap)};
+\draw[arr] (q) -- (t); \draw[arr] (t) -- (r); \draw[arr] (r) -- (c); \draw[arr] (c) -- (g);
+\draw[arr] (g) -- (h); \draw[arr] (h) -- node[above, font=\scriptsize]{fail} (w);
+\draw[arr] (w) -| (q);
+\draw[arr] (h) -- node[right, font=\scriptsize]{pass, or $i=N$} (out);
+\end{tikzpicture}}
+\caption[The AT-RAG pipeline]{The AT-RAG pipeline (after~\cite{rezaei2024atrag}). Orange: the single-topic filter studied in this dissertation. Every retrieval searches only the passages carrying the topic predicted for the current query. The reasoning context accumulates over iterations; the retrieved passages do not.}
+\label{fig:atrag}
+\end{figure}
+
+\paragraph{Topic assignment.} A BERTopic model $f_\theta$ is fitted per dataset. At ingestion, every passage receives a topic label stored as metadata in a Chroma vector store. At inference, the current query $q_i$ receives a topic $t_i=f_\theta(q_i)$, and retrieval returns the top $k$ passages whose label equals $t_i$: $d_i=\mathrm{Retriever}(q_i,t_i;D)$ (Section~3.2.1 and Algorithm~1 of the paper). In the released code the topic is the first label returned by BERTopic, the filter is an exact metadata match on that one label, and $k=5$. A query labelled as an outlier ($-1$) therefore searches only the passages that are also labelled $-1$.
+
+\paragraph{Iterative reasoning and memory.} After retrieval, a chain-of-thought step produces reasoning $c_i$ from the query and the retrieved passages. The answer is generated as $\hat a_i=\mathrm{LLM}(q,d_i,c_{1:i})$, where $c_{1:i}$ is the reasoning accumulated over all iterations so far. In the released code the reasoning strings are concatenated across iterations and placed before the question; the retrieved passages, by contrast, are replaced at every iteration, so an answer sees only the five passages of the current retrieval plus all earlier reasoning.
+
+\paragraph{Grading and rewriting.} A hallucination grader checks that the answer is supported by the retrieved passages and a usefulness grader checks that it resolves the question. If either check fails, a rewrite step reformulates the query and the loop repeats, with a fresh topic assignment for the new query. The loop stops when both graders accept or after $N$ iterations ($N=5$ in the released code), returning the last answer.
+
+\paragraph{Ingestion and evaluation in the paper.} The released ingestion script places the contexts of all questions in the evaluated file (for example the 500 questions of \texttt{test\_subsampled}) into one shared store per dataset, about 5,000 passages for 2WikiMultiHopQA, and the released topic-model script fits BERTopic on the same file. The paper evaluates 500 questions per dataset with a GPT-4o judge scoring correctness, completeness and relevance from 0 to 10, and reports overall scores of 6.57, 7.61 and 4.52 on 2WikiMultiHopQA, HotpotQA and MuSiQue, compared with 6.39, 6.43 and 4.38 for Adaptive-RAG.
+
+\paragraph{Stated limitation.} The authors write that ``the performance of the model is highly dependent on the quality of the initial topic assignment. If the assigned topic is incorrect or too broad, the retrieval precision may decrease'', and suggest ``adaptive topic assigners'' as future work (Section~7 of the paper). This dissertation measures that dependence directly and proposes such an adaptive assigner.
+
+\section{Topic Models}
+\label{sec:bg-topics}
+
+\paragraph{BERTopic with UMAP and HDBSCAN.} BERTopic~\cite{grootendorst2022bertopic} embeds documents, reduces the embeddings with UMAP~\cite{mcinnes2018umap} and clusters the reduced vectors with HDBSCAN~\cite{campello2013hdbscan}. HDBSCAN builds a hierarchy of density-based clusters and extracts the most stable ones; two parameters control it: the minimum cluster size and the minimum number of samples defining a core point. Points in sparse regions receive the outlier label $-1$. For a new point, approximate prediction returns a label and a membership strength between 0 and 1~\cite{mcinnes2017hdbscan}. BERTopic's \texttt{transform} applies the fitted UMAP and this prediction to new documents, which is the operation AT-RAG uses for queries.
+
+\paragraph{Spherical $k$-means.} On unit-normalised embeddings, spherical $k$-means~\cite{dhillon2001spherical} alternates between assigning each point to the centroid of highest cosine similarity and recomputing normalised centroids. It has no outlier class, which makes it a useful contrast to HDBSCAN.
+
+\section{Retrieval Models}
+\label{sec:bg-retrievers}
+
+\paragraph{MiniLM.} \texttt{all-MiniLM-L6-v2} is a six-layer sentence encoder of about 22 million parameters, distilled from a larger transformer~\cite{wang2020minilm} and fine-tuned for sentence similarity with the Sentence-Transformers framework~\cite{reimers2019sbert}. It maps text to 384-dimensional vectors and is the retriever of the released AT-RAG code.
+
+\paragraph{E5 and BGE.} E5~\cite{wang2022e5} and BGE~\cite{xiao2023bge} are 768-dimensional bi-encoders (base size, about 110 million parameters) trained with large-scale contrastive learning for retrieval. Both prescribe input prefixes: E5 expects ``query:'' and ``passage:'', and BGE an instruction before queries.
+
+\paragraph{Cross-encoder rerankers.} A cross-encoder reads the question and one passage together and outputs a relevance score~\cite{nogueira2019monobert}. Because it must be run once per pair, it is used only to re-order the best $R$ candidates of a bi-encoder. This study considers \texttt{ms-marco-MiniLM-L-12-v2} and \texttt{bge-reranker-base}.
+
+\section{Evaluation Measures}
+\label{sec:bg-metrics}
+
+Let $G(q)$ be the set of gold (supporting) passages of question $q$, $A(q)$ the passages a method allows, and $T_k(q)$ its top $k$ retrieved passages. For a set of questions $Q$:
+\begin{align}
+\allgold{k} &= \frac{1}{|Q|}\sum_{q\in Q}\mathbf{1}\big[G(q)\subseteq T_k(q)\big], \\
+\recall{k} &= \frac{1}{|Q|}\sum_{q\in Q}\frac{|G(q)\cap T_k(q)|}{|G(q)|}, \\
+\text{Gold availability} &= \frac{1}{|Q|}\sum_{q\in Q}\mathbf{1}\big[G(q)\subseteq A(q)\big].
+\end{align}
+$\allgold{k}$ is strict: a multi-hop question counts only if every needed passage is in the top $k$. Gold availability is an upper bound on $\allgold{k}$ for any ranker, because ranking cannot return passages outside $A(q)$. The \emph{searched share} is $|A(q)|/|D|$ averaged over questions, and the \emph{similarity computations} count every question-passage and question-centroid score computed, including all probes.
+
+End-to-end answers are scored with exact match (EM) and token F1 after the standard SQuAD normalisation (lower-casing and removing punctuation, articles and extra white space)~\cite{rajpurkar2016squad}. EM is 1 when the normalised prediction equals the normalised gold answer. F1 is the harmonic mean of token precision and recall between the two.
+
+\section{Statistical Tests}
+\label{sec:bg-stats}
+
+All comparisons are paired: two methods are run on the same questions, giving per-question outcomes $x_q$ and $y_q$. The difference of means $\bar x-\bar y$ is reported with a 95\% confidence interval from the paired bootstrap~\cite{efron1993bootstrap}: questions are resampled with replacement 10,000 times (seed 42) and the 2.5th and 97.5th percentiles of the resampled differences are taken. For binary outcomes (AllGold and EM), the exact McNemar test~\cite{mcnemar1947} uses only the discordant questions: if $b$ questions are solved by the first method only and $c$ by the second only, the two-sided $p$-value is that of a binomial test of $b$ successes in $b+c$ trials with probability 0.5. A method is called \emph{better} if the interval lies above zero and \emph{equivalent} to another if the interval lies within $\pm1$ percentage point, a margin fixed before any result was seen~\cite{lakens2017equivalence}.

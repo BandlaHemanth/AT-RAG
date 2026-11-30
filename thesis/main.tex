@@ -1,77 +1,129 @@
-% M.Tech thesis: TAE-R, adaptive multi-topic adequacy evaluation for AT-RAG.
-% Standard layout; to be moved into the department template when it is available.
+% =====================================================================
+% M.Tech dissertation, IIIT Kota.
+% Format: PG Regulations IIIT Kota 2021-22, Annexure-II
+%   A4; Times New Roman 12 pt; 1.5 line spacing; margins 38 mm left,
+%   25 mm top/bottom/right; preliminary pages i, ii, ...; main body 1, 2, ...;
+%   one reference list in order of citation.
+% Compile with pdfLaTeX + BibTeX (Overleaf: default settings).
+% =====================================================================
 \documentclass[12pt,a4paper,oneside]{report}
 
+% ---------- page, font, spacing ----------
+\usepackage[a4paper,left=38mm,right=25mm,top=25mm,bottom=25mm,headheight=15pt]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage[a4paper,left=1.5in,right=1in,top=1in,bottom=1in]{geometry}
+\usepackage{mathptmx}          % Times New Roman text and maths
+\usepackage{microtype}
 \usepackage{setspace}
+\setlength{\emergencystretch}{2em}
+\onehalfspacing
+
+% ---------- maths, tables, figures ----------
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{multirow}
 \usepackage{array}
+\usepackage{makecell}
 \usepackage{xcolor}
 \usepackage{enumitem}
-\usepackage{caption}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
 \usepackage{subcaption}
 \usepackage{float}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
-\usepackage[numbers,sort&compress]{natbib}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+
+% ---------- headings, contents, headers ----------
+\usepackage{titlesec}
+\titleformat{\chapter}[display]{\normalfont\bfseries\centering}{\large CHAPTER \thechapter}{8pt}{\Large}
+\titlespacing*{\chapter}{0pt}{0pt}{24pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+\usepackage{tocloft}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\contentsname}{TABLE OF CONTENTS}
+\renewcommand{\listtablename}{LIST OF TABLES}
+\renewcommand{\listfigurename}{LIST OF FIGURES}
+\renewcommand{\bibname}{REFERENCES}
+\usepackage{fancyhdr}
+\pagestyle{plain}
+
+% ---------- references and links ----------
+\usepackage[numbers,square,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
-\usepackage{cleveref}
+\usepackage[nameinlink,capitalise]{cleveref}
 
-\onehalfspacing
 \graphicspath{{figures/}}
-\setlist{itemsep=2pt,topsep=4pt}
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
+\setlength{\parskip}{4pt}
+\setlength{\tabcolsep}{4pt}
 
-% Shared notation
+% ---------- notation ----------
 \newcommand{\allgold}[1]{\mathrm{AllGold@}#1}
 \newcommand{\recall}[1]{\mathrm{Recall@}#1}
 \newcommand{\taer}{TAE-R}
-\newcommand{\pt}{\,pt}
+\newcommand{\pp}{\,pp}   % percentage points
 
-% Title-page details: fill in from the department's requirements
-\newcommand{\thesistitle}{Adaptive Multi-Topic Adequacy Evaluation for Topic-Filtered Retrieval-Augmented Generation}
-\newcommand{\authorname}{[Full name] Hemanth}
-\newcommand{\rollno}{[Roll number]}
-\newcommand{\degree}{Master of Technology in Artificial Intelligence and Data Science}
-\newcommand{\department}{[Department name]}
+% ---------- details for the title pages (fill the bracketed fields) ----------
+\newcommand{\thesistitle}{TAE-R: Adaptive Multi-Topic Adequacy Evaluation for Topic-Filtered Retrieval-Augmented Generation}
+\newcommand{\authorname}{Bandla Hemanth}
+\newcommand{\regno}{[Registration number]}
+\newcommand{\programme}{Master of Technology in Computer Science and Engineering (Specialization in Artificial Intelligence and Data Science)}
+\newcommand{\department}{Department of Computer Science and Engineering}
 \newcommand{\institute}{Indian Institute of Information Technology Kota}
+\newcommand{\place}{[Place of submission, e.g. Kota, Rajasthan]}
 \newcommand{\supervisor}{[Supervisor name]}
 \newcommand{\supervisordesig}{[Designation]}
-\newcommand{\submissiondate}{November 2026}
+\newcommand{\submissionmonth}{December, 2026}
 
 \begin{document}
 
+% =================== preliminary pages (roman) ===================
 \pagenumbering{roman}
-\input{frontmatter/title}
+\input{frontmatter/outer_title}
+\input{frontmatter/inner_title}
 \input{frontmatter/certificate}
 \input{frontmatter/declaration}
-\input{frontmatter/acknowledgements}
+\input{frontmatter/acknowledgement}
 \input{frontmatter/abstract}
 
 \tableofcontents
-\listoffigures
+\clearpage
+\addcontentsline{toc}{chapter}{LIST OF TABLES}
 \listoftables
 \clearpage
+\addcontentsline{toc}{chapter}{LIST OF FIGURES}
+\listoffigures
+\clearpage
+\input{frontmatter/abbreviations}
 
+% =================== main body (arabic) ===================
+\clearpage
 \pagenumbering{arabic}
 \input{chapters/ch1_introduction}
-\input{chapters/ch2_background}
-\input{chapters/ch3_problem}
-\input{chapters/ch4_method}
-\input{chapters/ch5_protocol}
+\input{chapters/ch2_literature}
+\input{chapters/ch3_background}
+\input{chapters/ch4_methods}
+\input{chapters/ch5_setup}
 \input{chapters/ch6_results}
-\input{chapters/ch7_analysis}
-\input{chapters/ch8_conclusion}
+\input{chapters/ch7_conclusions}
 
-\bibliographystyle{plainnat}
+% =================== references (order of citation) ===================
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{REFERENCES}
+\bibliographystyle{ieeetr}
 \bibliography{references}
+
+% =================== appendices and bio-data ===================
+\appendix
+\input{appendices/appA_prompts}
+\input{appendices/appB_features}
+\input{appendices/appC_reproducibility}
+\input{appendices/appD_extra}
+\input{frontmatter/biodata}
 
 \end{document}

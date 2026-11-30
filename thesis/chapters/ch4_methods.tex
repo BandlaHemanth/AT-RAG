@@ -1,0 +1,185 @@
+\chapter{Materials and Methods}
+\label{ch:methods}
+
+This chapter describes the data, the evaluation protocol, the topic models, the proposed router TAE-R, the baselines and the pipelines used for evaluation. Every rule below was written into a protocol document (\texttt{docs/tae\_r\_protocol\_v1.md}) and committed to the project repository before the result it governs existed; \cref{app:repro} lists the commits.
+
+\section{Design Principles}
+\label{sec:principles}
+
+Four principles govern the study.
+\begin{enumerate}
+  \item \textbf{No leakage.} No topic model, threshold, configuration or prompt is fitted or chosen on a question used in the final comparison, or on text from its contexts.
+  \item \textbf{Test sets are used once.} Each final evaluation set is run exactly once, after everything is frozen; its result changes nothing afterwards.
+  \item \textbf{Controlled comparison.} Systems differ only in the component under test. All other components (data, embeddings, ranker, language model, prompts, loop) are shared.
+  \item \textbf{Report everything.} Hypotheses and decision rules are stated in advance, and negative results are reported with the positive ones.
+\end{enumerate}
+
+\section{Data}
+\label{sec:data}
+
+The three benchmarks are used in the processed format distributed with the AT-RAG code, in which each question carries its context passages with titles and a flag marking the supporting (gold) passages. The archive (SHA-256 recorded in the protocol) contains, for each dataset, a training file, a development file and two subsampled development files of 100 and 500 questions. For 2WikiMultiHopQA the training file has 167,454 questions and the development file 12,576; HotpotQA has 90,447 and 7,405; MuSiQue 19,938 and 2,417.
+
+An audit of the 2WikiMultiHopQA files established three facts that shape the protocol: no question identifier is shared between the training and development files; all 600 subsampled questions come from the development file, so the subsampled files are a development-derived hold-out rather than an official test set; and the subsampled files contain altered context text for some questions. Final evaluation therefore reads questions and contexts from the development file only.
+
+\section{Leakage-Safe Splits}
+\label{sec:splits}
+
+Questions are split by a seeded SHA-256 ordering (seed 20261110) that is independent of file order and never reads support labels (\cref{tab:splits}). The 600 subsampled questions, which informed earlier design work, are set aside as \emph{exposed} and never used. The remaining development questions form the \emph{final evaluation} set, run once. From the training file, a \emph{router-training} set trains the TAE-R predictors, a \emph{validation} set is used for every choice and both decision gates, and the rest supplies passages for fitting the topic model. Router-training plus validation has the same size as the development file, so that the validation retrieval pool is built at the same scale as the final pool. Nested subsets of 300 and 500 final questions are used for the end-to-end runs.
+
+\begin{table}[t]
+\centering
+\caption[Question splits]{Question splits. The router-training and validation sets come from the training file; the final evaluation set is the development file minus the 600 exposed questions.}
+\label{tab:splits}
+\begin{tabular}{lrrrl}
+\toprule
+Split & 2Wiki & HotpotQA & MuSiQue & Used for \\
+\midrule
+Exposed (subsampled files) & 600 & 600 & 600 & not used \\
+Final evaluation & 11,976 & 6,805 & 1,817 & one final run \\
+\quad end-to-end subsets & 500 / 300 & 300 & 300 & LLM runs \\
+Router training & 8,000 & 4,711 & 1,538 & TAE-R predictors \\
+Validation & 4,576 & 2,694 & 879 & all choices and gates \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Corpora}
+\label{sec:corpora}
+
+Two kinds of corpus are kept strictly separate.
+
+\paragraph{Topic-fitting population.} Unique passage texts from the topic-fitting questions that occur in no development, subsampled, router-training or validation context. Passages whose title matches a title in those contexts (after Unicode normalisation and case folding) are also excluded, because same-title passages are likely near-copies. For 2WikiMultiHopQA this leaves 300,579 passages. The topic models are fitted on this population only. For HotpotQA the population (385,190 passages) is reduced to the same 300,579 by the seeded ordering, for comparable topic granularity.
+
+\paragraph{Retrieval corpora.} The final retrieval corpus contains every unique passage of every final-evaluation context, supporting and distracting alike, selected without reading support flags: 56,680 passages for 2WikiMultiHopQA, 66,609 for HotpotQA and 21,100 for MuSiQue. A validation corpus is built the same way from the router-training and validation questions (56,655 passages for 2WikiMultiHopQA). Passages of the retrieval corpora receive topic labels by inference only; the topic model is never refitted on them, so every searchable passage is out-of-sample for it. This is a context-pooled benchmark: easier than open-domain retrieval, but a shared pool roughly ten times larger than the store of the released AT-RAG code.
+
+\section{Embeddings}
+\label{sec:embeddings}
+
+All passages of the topic-fitting population and both retrieval corpora (402,504 for 2WikiMultiHopQA) are embedded once with \texttt{sentence-transformers/all-MiniLM-L6-v2}, the encoder of the released AT-RAG code, at a pinned revision, with maximum length 256, L2 normalisation and no prefix. Questions are embedded with the same model. Search is exact cosine search over the normalised vectors.
+
+\section{Topic Models}
+\label{sec:topicmodels}
+
+\paragraph{Candidates.} Five candidates were fixed before any was fitted (\cref{tab:candidates}). Three are HDBSCAN models on one shared five-dimensional UMAP projection (cosine metric, 15 neighbours, minimum distance 0, seed 42), differing only in clustering parameters; two are spherical $k$-means models on the original 384-dimensional embeddings. H1 and H2 reproduce the settings of two earlier models fitted during preliminary work.
+
+\begin{table}[t]
+\centering
+\caption[Topic-model candidates]{Topic-model candidates, fitted on the 300,579-passage topic-fitting population of 2WikiMultiHopQA.}
+\label{tab:candidates}
+\begin{tabular}{llrr}
+\toprule
+Candidate & Settings & Topics & Fit outliers \\
+\midrule
+H1 & HDBSCAN, min cluster 50, min samples 50 & 394 & 45.03\% \\
+H2 & HDBSCAN, min cluster 100, min samples 10 & 315 & 51.38\% \\
+H3 & HDBSCAN, min cluster 100, min samples 2 & 371 & 49.87\% \\
+K1 & spherical $k$-means, $K=100$ & 100 & 0\% \\
+K2 & spherical $k$-means, $K=300$ & 300 & 0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Assignment.} Passages and questions receive topics as in AT-RAG: for HDBSCAN, the UMAP transform followed by approximate prediction (the operation of BERTopic's \texttt{transform}), including the outlier label $-1$; for $k$-means, the nearest centroid.
+
+\paragraph{Selection rule.} On the validation fold only, a candidate is admissible if the strict filter searches at most half of the corpus on average; among admissible candidates the one with the highest strict-filter $\allgold{5}$ is chosen, with ties within one point broken by strict $\recall{5}$, then by oracle three-topic coverage, then by lower cost. The rule optimises the original mechanism, not TAE-R, so the choice cannot favour the proposed method. H2 was selected (\cref{sec:res-topicselect}); K2 was declared in advance as a secondary analysis.
+
+\section{Methods Compared}
+\label{sec:methods-compared}
+
+All methods share the MiniLM embeddings, exact search and $k=5$; they differ only in the allowed set $A(q)$.
+\begin{description}
+  \item[Strict (original AT-RAG).] The question's single predicted label; only passages with the same label are searched, including $-1$ for outlier questions. This preserves the mechanism of the released code.
+  \item[Fixed three.] The question's predicted topic plus the two other topics with the highest HDBSCAN soft-membership weight (no thresholds); defined for the HDBSCAN models only.
+  \item[TAE V1.] Strict, except that an outlier question falls back to unfiltered search.
+  \item[TAE V2.] A rule-based policy from preliminary work that uses HDBSCAN soft-membership weights to choose one topic, up to three topics, or unfiltered search with fixed, untuned thresholds.
+  \item[TAE-R.] The proposed router (\cref{sec:taer}).
+  \item[TAE-R-P1.] An ablation of TAE-R that uses only its first probe and no corpus scan.
+  \item[Unfiltered.] The whole corpus.
+  \item[Oracle.] The topics that contain the question's gold passages; an upper bound for any topic filter that cannot be used in practice.
+\end{description}
+
+\section{TAE-R: Topic Adequacy Evaluation Router}
+\label{sec:taer}
+
+TAE-R decides, for each question, whether restricting retrieval to one topic or to three topics is \emph{adequate}, meaning that the restricted set still contains all the gold passages, and falls back to unfiltered search otherwise. \Cref{fig:taer} shows the procedure. The design was frozen in the protocol before its first validation run.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=5mm and 6mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=9mm, text width=2.6cm, fill=gray!8},
+  probe/.style={box, fill=blue!10},
+  dec/.style={draw, diamond, aspect=2.2, align=center, font=\small, inner sep=1pt, fill=blue!5},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}]
+\node[box] (q) {Question $q$\\(MiniLM embedding)};
+\node[probe, above right=2mm and 8mm of q] (p1) {Probe 1: question vs 316 topic centroids\\(6 features)};
+\node[probe, below right=2mm and 8mm of q] (p2) {Probe 2: one scan, top 20 passages\\(9 features)};
+\node[box, right=28mm of q, text width=2.7cm] (lr) {Two logistic regressions\\$P(S1\ \text{adequate})$\\$P(S3\ \text{adequate})$};
+\node[dec, right=8mm of lr] (d1) {$P_1\ge t_1$?};
+\node[dec, below=8mm of d1] (d3) {$P_3\ge t_3$?};
+\node[box, right=8mm of d1, text width=2.2cm, fill=green!10] (s1) {Search top Probe-2 topic (S1)};
+\node[box, right=8mm of d3, text width=2.2cm, fill=green!10] (s3) {Search top three topics (S3)};
+\node[box, below=7mm of d3, text width=2.2cm, fill=green!10] (un) {Search whole corpus};
+\draw[arr] (q) -- (p1); \draw[arr] (q) -- (p2);
+\draw[arr] (p1) -- (lr); \draw[arr] (p2) -- (lr);
+\draw[arr] (lr) -- (d1);
+\draw[arr] (d1) -- node[above, font=\scriptsize]{yes} (s1);
+\draw[arr] (d1) -- node[right, font=\scriptsize]{no} (d3);
+\draw[arr] (d3) -- node[above, font=\scriptsize]{yes} (s3);
+\draw[arr] (d3) -- node[right, font=\scriptsize]{no} (un);
+\end{tikzpicture}}
+\caption[The TAE-R routing procedure]{The TAE-R routing procedure. Probe 1 asks the topic model how certain the question's topic is; Probe 2 asks the corpus where the evidence lies. The final ranking inside the chosen route reuses the Probe-2 scan scores, so no second search is needed.}
+\label{fig:taer}
+\end{figure}
+
+\subsection{Probe 1: the topic model}
+The first probe compares the question embedding with the centroid of every topic of the selected model (316 centroids for H2, including one for the outlier passages), computed from the topic-fitting population. It needs no corpus scan. Six features describe how certain the topic assignment is: the top centroid similarity; the margin between the best and second-best similarity; the entropy of the softmax of the similarities (temperature 0.05); HDBSCAN's membership strength for the question; whether the question is an outlier; and whether the best centroid agrees with the predicted label. The first three are standard confidence measures~\cite{hendrycks2017baseline,settles2009active}; in the terminology of query performance prediction this is a pre-retrieval predictor~\cite{cronen2002predicting}.
+
+\subsection{Probe 2: the corpus}
+The second probe performs one exact unfiltered scan and keeps the top $m=20$ passages, four times the final $k$. Weighting each passage by its similarity, it measures how the likely evidence is spread over topics. Nine features are computed: the share of the top topic and of the top three topics in this similarity mass; the number of distinct topics divided by 20; the share of outlier passages; the top similarity; the gap between the first and fifth similarity; the mean similarity; and whether the top topic agrees with Probe 1 and with the predicted label. This is a post-retrieval predictor~\cite{zhou2007wig,shtok2012nqc} and resembles the shard-selection estimates of selective search~\cite{si2003redde,kulkarni2015selective}. Its scan is reused for the final ranking, so it adds no search cost. All fifteen features are listed in \cref{app:features}.
+
+\subsection{Routes and adequacy predictors}
+The candidate routes are S1, the top topic of the Probe-2 mass; S3, its top three topics; and unfiltered search. For each training question two labels are computed: whether all its gold passages lie in S1, and whether they lie in S3. Two standardised logistic regressions ($C=1$) are trained on router-training questions only to predict these labels, giving probabilities $P_1$ and $P_3$. The routing rule is
+\begin{equation}
+\text{route}(q)=
+\begin{cases}
+S1 & \text{if } P_1(q)\ge t_1,\\
+S3 & \text{else if } P_3(q)\ge t_3,\\
+\text{unfiltered} & \text{otherwise.}
+\end{cases}
+\end{equation}
+
+\subsection{Threshold selection}
+The thresholds $t_1,t_3$ are chosen from the grid $\{0.30,0.35,\dots,0.95\}$ plus ``never'', using five-fold out-of-fold predictions on router-training questions only (seed 42). The objective is $\allgold{5}$; among configurations within 0.25 points of the best, the one that searches the smallest share of the corpus is taken. The validation fold is not used for this choice; it is used only for Gate~2. For H2 the chosen thresholds are $t_1=0.75$ and $t_3=0.80$.
+
+\subsection{Cost}
+TAE-R's cost is one full scan plus the centroid scores, because the final ranking reuses the Probe-2 scores. TAE-R-P1 costs the centroid scores plus the passages it searches. Unfiltered search costs one scan.
+
+\section{Decision Gates and Hypotheses}
+\label{sec:gates}
+
+Two gates with thresholds fixed in advance were evaluated on the validation fold.
+\begin{description}
+  \item[Gate 1 (cross-topic evidence).] The share of validation questions whose gold passages lie in two or more topics. At 20\% or more, multi-topic routing is a main contribution; between 5\% and 20\% a secondary one; below 5\% a side experiment.
+  \item[Gate 2 (TAE-R against unfiltered).] TAE-R is \emph{better} if the 95\% interval of the $\allgold{5}$ difference lies above 0, \emph{equivalent} if it lies within $\pm1$ point, and otherwise worse or inconclusive. An efficiency advantage may be claimed only if TAE-R is better or equivalent and its full measured cost is lower.
+\end{description}
+For the replications, three hypotheses were stated before any data of the new datasets was used: H1, the strict filter is below unfiltered search; H2, TAE-R is better than strict; H3, TAE-R is equivalent to unfiltered search within $\pm1$ point.
+
+\section{End-to-End Pipelines}
+\label{sec:pipelines}
+
+\paragraph{Faithful reproduction.} The released \texttt{AT\_RAG.py} is run unedited with its prompts, default temperature 0.7, $k=5$ and five iterations, the BERTopic model supplied by the authors, and a store built by the released ingestion code from the 500 \texttt{test\_subsampled} questions. The only substitution is the language model: GPT-4o is replaced by the free \texttt{qwen2.5:7b-instruct} (8-bit, served by Ollama under the name the code expects). The purpose is to confirm that the original system runs end to end, not to compare.
+
+\paragraph{Controlled pipeline.} For the comparison, the AT-RAG loop (topic assignment, retrieval, chain-of-thought with accumulated reasoning, answer generation, hallucination and usefulness grading, query rewriting, at most five iterations, $k=5$) is re-implemented in one script in which three systems differ only in the retrieval filter: \emph{original} (strict), \emph{no filter} and \emph{TAE-R}. The released prompts are read from the released source and kept verbatim, with one exception applied to all systems: the faithful run showed that the released grader prompts ask for ``yes'' or ``no'' without saying which value means grounded or useful, and the substitute model answered ``no'' in 21 of 22 hallucination checks, so every question looped to the cap. One sentence was therefore added to each grader prompt (\cref{app:prompts}), fixed once and never revised. The pipeline also resets state per question, records a failed question as a failure instead of reusing the previous answer, uses temperature 0 and seed 42, and caches language-model calls. A pre-declared test on 20 exposed questions decided between the 7B model and a 14B model by mean iterations and time per question; the 14B model took 109.9 seconds per question against a limit of 30, so the 7B model was kept.
+
+\section{Extensions Declared After the First Results}
+\label{sec:extensions}
+
+Three amendments extended the study after the first final results. Each was written into the protocol before any of its data was used.
+
+\paragraph{Replication (amendment v2.0).} The whole frozen pipeline, with H2's settings and the TAE-R design and training procedure unchanged, is applied to HotpotQA and MuSiQue. Nothing is selected or tuned on the new datasets; validation results are reported only for comparison. Each final set is run once, followed by end-to-end runs on 300 questions per dataset.
+
+\paragraph{Hop-aware TAE-R (amendment v3.0).} To reach second-hop passages that the question does not describe, TAE-R-H keeps the top $a$ passages of TAE-R's first retrieval and forms, for each of the top $B$ passages $p$, a second query $\mathbf{e}_2=\mathrm{normalise}(\mathbf{e}_q+\lambda\,\mathbf{e}_p)$, which searches again either within TAE-R's routed topics or over the whole corpus. The best $5-a$ second-hop passages complete the top 5. The configuration ($\lambda\in\{0.5,1\}$, $B\in\{1,2\}$, $a\in\{2,3\}$) is chosen on the 2WikiMultiHopQA validation fold only. Hypothesis H4 states that TAE-R-H is better than unfiltered single-hop search.
+
+\paragraph{Strong backbone (amendment v4.0).} To test whether TAE-R's advantage persists with a modern retriever, topic labels and every routing decision are taken unchanged from the frozen runs, and only the ranking inside each method's allowed set is replaced: a dense encoder scores the allowed passages (passage text prefixed by its title), and optionally a cross-encoder re-scores the top $R$. Ten configurations, from two encoders (BGE-base, E5-base) and two rerankers (MiniLM-L12, BGE-reranker-base) at depths 20 and 50 or no reranker, are compared on the 2WikiMultiHopQA validation fold with unfiltered search as the method-neutral objective. The chosen backbone is applied to all methods and all three final sets, and then inside the end-to-end pipeline. Hypotheses: H7, TAE-R is better than strict on all datasets; H8, TAE-R is equivalent to unfiltered search; H9, every method's $\allgold{5}$ rises.

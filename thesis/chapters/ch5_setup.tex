@@ -1,0 +1,51 @@
+\chapter{Experimental Setup}
+\label{ch:setup}
+
+This chapter lists the computing environment, models, settings and run procedure used for all experiments. Everything was done with free resources: Kaggle notebooks (NVIDIA Tesla T4 GPUs and CPU sessions), a personal laptop, open-weight models and open-source software.
+
+\section{Computing Environment}
+\label{sec:env}
+
+Long runs were executed as committed Kaggle notebook versions (``Save and Run All''), which run on Kaggle's servers without an open browser session and keep a dated log; shorter runs used interactive sessions. Embeddings and topic models were computed on a Tesla T4 GPU with deterministic algorithms enabled (PyTorch 2.11.0 with CUDA, sentence-transformers 5.7.0, transformers 5.16.1, umap-learn 0.5.12, hdbscan 0.8.44, scikit-learn). End-to-end runs served the language model with Ollama on two T4 GPUs. Retrieval latency was measured on one CPU thread. All code is in the public repository \texttt{BandlaHemanth/AT-RAG} (branch \texttt{thesis/tae-r}) with unit tests, including end-to-end tests on synthetic data for the replication driver, the router and the backbone.
+
+\section{Models and Settings}
+\label{sec:models}
+
+\Cref{tab:settings} collects the models and fixed settings.
+
+\begin{table}[h]
+\centering
+\caption[Models and fixed settings]{Models and fixed settings used in all experiments.}
+\label{tab:settings}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}X}
+\toprule
+Component & Setting \\
+\midrule
+Embedding model (routing, MiniLM retrieval) & \texttt{sentence-transformers/all-MiniLM-L6-v2}, pinned revision; 384 dimensions; max length 256; L2-normalised; no prefix \\
+Topic model (primary) & H2: UMAP (cosine, 15 neighbours, 5 components, min.\ distance 0, seed 42) + HDBSCAN (min.\ cluster 100, min.\ samples 10, ``eom'') \\
+Topic model (secondary) & K2: spherical $k$-means, $K=300$, seed 42 \\
+Search & exact cosine search over all allowed passages; $k=5$ (also 10 for retrieval metrics) \\
+TAE-R & 15 features; Probe-2 depth $m=20$; two logistic regressions ($C=1$, standardised); thresholds from five-fold out-of-fold predictions on router-training questions \\
+Strong backbone & dense encoder \texttt{intfloat/e5-base-v2} (``query:''/``passage:'' prefixes), reranker \texttt{BAAI/bge-reranker-base} on the top $R=20$ (chosen on validation, \cref{sec:res-backbone-select}) \\
+Language model & \texttt{qwen2.5:7b-instruct-q8\_0} via Ollama (digest \texttt{2d9500c94841}); temperature 0; seed 42 (controlled runs) \\
+AT-RAG loop & released prompts, two clarified grader sentences; at most 5 iterations; $k=5$; retrieval grader not used (as in the released graph) \\
+Statistics & paired bootstrap, 10,000 resamples, seed 42; exact McNemar test; equivalence margin $\pm1$ point \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Evaluation Sets and Run Order}
+\label{sec:runorder}
+
+The final evaluation of 2WikiMultiHopQA was frozen as a plan before it was run: (1) assign topics to the 56,680 final passages and the 11,976 final questions with the frozen topic models; (2) run every retrieval method on all final questions with the saved TAE-R predictors, without retraining; (3) run the three systems of the controlled pipeline on the 500 end-to-end questions; (4) back up every output with a SHA-256 checksum before analysis. The replications followed the same plan per dataset. Each final evaluation set was run once; runs that stopped before producing any result (for example a missing input file) are recorded in the protocol and were restarted from the beginning, never resumed after results had been seen.
+
+\section{Reported Quantities}
+\label{sec:quantities}
+
+For retrieval: $\allgold{5}$ (primary), $\recall{5}$, $\allgold{10}$ and $\recall{10}$; gold availability; searched share; similarity computations; and routes taken. For end-to-end runs: exact match and F1 (errors such as unparseable model output score zero), first-retrieval $\allgold{5}$, iterations, language-model calls, similarity computations and wall-clock time. Wall-clock time with four concurrent runs on shared GPUs is reported for completeness only; latency claims use the separate single-thread measurement. Results are also broken down by question type: 2WikiMultiHopQA's comparison, compositional, inference and bridge-comparison types, HotpotQA's bridge and comparison types, and MuSiQue's number of hops.
+
+\section{Reproducibility}
+\label{sec:repro}
+
+Every protocol amendment, script and result summary is committed to the repository with a timestamp, and the order of these commits shows that each rule preceded its result (\cref{tab:evidence} in \cref{app:repro}). Every split, corpus, embedding matrix, topic model, saved predictor and result file is backed up in private Kaggle datasets with SHA-256 checksums recorded in the protocol; the two final result archives of the strong-backbone experiments are also stored in the repository.

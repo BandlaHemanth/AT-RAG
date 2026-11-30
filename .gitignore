@@ -69,3 +69,13 @@ credentials*.json
 *.pfx
 id_rsa
 id_ed25519
+thesis/*.aux
+thesis/*.log
+thesis/*.toc
+thesis/*.lof
+thesis/*.lot
+thesis/*.out
+thesis/*.bbl
+thesis/*.blg
+thesis/*.fls
+thesis/*.fdb_latexmk

@@ -1,0 +1,35 @@
+\chapter{TAE-R Features}
+\label{app:features}
+
+\Cref{tab:features} lists the fifteen features of TAE-R. TAE-R-P1 uses the first six only.
+
+\begin{table}[h]
+\centering
+\caption[TAE-R features]{The fifteen TAE-R features. Probe 1 compares the question with the topic centroids; Probe 2 uses the top $m=20$ passages of one unfiltered scan, weighting each passage by its similarity.}
+\label{tab:features}
+\small
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Probe & Feature & Description \\
+\midrule
+1 & top score & highest cosine similarity between the question and a topic centroid \\
+1 & margin & difference between the highest and second-highest centroid similarity \\
+1 & entropy & entropy of the softmax of all centroid similarities (temperature 0.05) \\
+1 & membership strength & HDBSCAN approximate-prediction strength of the question \\
+1 & outlier flag & 1 if the question's predicted label is $-1$ \\
+1 & label agreement & 1 if the best centroid is the predicted label \\
+\midrule
+2 & top-topic share & share of the similarity mass of the top 20 passages in the leading topic \\
+2 & top-three share & share of the mass in the three leading topics \\
+2 & distinct topics & number of distinct topics among the 20 passages, divided by 20 \\
+2 & outlier share & share of the mass on passages labelled $-1$ \\
+2 & top similarity & similarity of the best passage \\
+2 & similarity gap & similarity of rank 1 minus that of rank 5 \\
+2 & mean similarity & mean similarity of the 20 passages \\
+2 & agreement with Probe 1 & 1 if the leading Probe-2 topic is the best centroid \\
+2 & agreement with label & 1 if the leading Probe-2 topic is the predicted label \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent Routes: S1 is the leading Probe-2 topic and S3 the three leading Probe-2 topics. Labels for training: $y_1=1$ if all gold passages lie in S1, $y_3=1$ if all lie in S3.

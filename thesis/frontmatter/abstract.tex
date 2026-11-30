@@ -1,4 +1,11 @@
-\chapter*{Abstract}
-\addcontentsline{toc}{chapter}{Abstract}
-[Written last, once all results are final.]
+\chapter*{ABSTRACT}
+\addcontentsline{toc}{chapter}{ABSTRACT}
+Multi-hop question answering requires a retrieval-augmented language model to find several passages about different entities. AT-RAG, a recent multi-step retrieval-augmented generation (RAG) system, assigns a BERTopic topic to each query and searches only the passages of that single topic, inside an iterative loop of reasoning, answer grading and query rewriting. This dissertation measures what the single-topic filter costs and proposes a remedy.
+
+Under a frozen, leakage-safe protocol, with the topic model fitted only on passages disjoint from every evaluation context and each final test set used once, the original filter keeps all the gold passages of a question searchable for only 31.5\%, 36.2\% and 30.2\% of questions on 2WikiMultiHopQA, HotpotQA and MuSiQue; for about two thirds of questions needed evidence is removed before ranking. The proposed TAE-R (Topic Adequacy Evaluation Router) predicts, before searching, whether one topic or three topics still contain all the evidence. Two cheap probes, one on the topic model and one on a single corpus scan, provide fifteen features to two logistic-regression adequacy predictors trained on separate questions; the router then searches one topic, three topics or the whole corpus.
+
+TAE-R raises gold availability to 96.4\%, 94.7\% and 92.9\%. With the original MiniLM retriever it improves complete-evidence retrieval (AllGold@5) over the original filter by 9.4, 18.4 and 4.1 percentage points (all $p<10^{-12}$) and remains within one point of unfiltered search on all three datasets. In a controlled AT-RAG pipeline with a free 7B language model, where the systems differ only in the filter, it improves exact match by 12.2 points on 2WikiMultiHopQA and 5.7 points on HotpotQA. With a stronger retrieval backbone (E5 encoder and BGE cross-encoder reranker) applied identically to every method, the advantage grows to 23.2, 42.4 and 8.9 points of AllGold@5 and to 17.6, 12.3 and 5.7 points of exact match, all statistically significant. The results hold with a second topic model. TAE-R does not beat unfiltered search, and a search for better topic signals and a hop-aware second retrieval gave no significant further gain; these negative results are reported. The main conclusion is that topic filtering in multi-hop RAG must be adaptive in its scope: a fixed single-topic filter discards evidence that no later component can recover, and the loss grows as retrievers improve.
+
+\vspace{6pt}
+\noindent\textbf{Keywords:} retrieval-augmented generation, multi-hop question answering, topic modelling, adaptive retrieval, query performance prediction, AT-RAG
 \clearpage

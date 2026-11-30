@@ -1,3 +1,54 @@
 \chapter{Introduction}
-\label{ch:introduction}
-[In preparation.]
+\label{ch:intro}
+
+Large language models (LLMs) answer many questions well from the knowledge stored in their parameters, but they fail when an answer depends on facts that are rare, recent or spread over several documents. Retrieval-augmented generation (RAG) addresses this by retrieving passages from an external collection and giving them to the model together with the question~\cite{lewis2020rag,gao2023ragsurvey}. Multi-hop question answering is the hardest case for RAG: a question such as ``Who is the father-in-law of the director of film X?'' can only be answered by finding one passage about the film, reading the director's name from it, and then finding a second passage about that person. Benchmarks such as HotpotQA~\cite{yang2018hotpotqa}, 2WikiMultiHopQA~\cite{ho2020twowiki} and MuSiQue~\cite{trivedi2022musique} were built to measure exactly this ability.
+
+AT-RAG~\cite{rezaei2024atrag} is a recent multi-step RAG system for such questions. It assigns a topic to every passage and to every query with a BERTopic model~\cite{grootendorst2022bertopic}, restricts each retrieval to the passages of the query's single topic, and runs an iterative loop of chain-of-thought reasoning, answer grading and query rewriting. Its authors report better answer quality than one-step RAG and Adaptive-RAG~\cite{jeong2024adaptiverag}. They also state its main weakness: performance ``is highly dependent on the quality of the initial topic assignment'', and an incorrect or too broad topic lowers retrieval precision~\cite{rezaei2024atrag}. This dissertation studies that weakness in a controlled and reproducible way and proposes a remedy.
+
+\section{Motivation}
+\label{sec:motivation}
+
+Restricting retrieval to one topic is attractive because it shrinks the search space. It is also risky for multi-hop questions, because the passages a question needs are, by construction, about different entities. If the first passage is about a film and the second about a person, a topic model may well place them in different topics; a filter that keeps only one topic then removes one of the needed passages before any ranking takes place, and no ranker, prompt or language model can recover it. Whether this happens rarely or often had not been measured. The AT-RAG paper evaluates answer quality with a GPT-4 judge and does not report how often the topic filter keeps all the evidence a question needs.
+
+A measurement made in this work shows how large the problem is. On the 2WikiMultiHopQA final test set, the single-topic filter of AT-RAG keeps all the gold passages of a question searchable for only 31.5\% of questions, and the figures on HotpotQA and MuSiQue are similar. In other words, for roughly two out of three questions the original filter discards needed evidence before retrieval begins.
+
+\section{Problem Statement}
+\label{sec:problem}
+
+The problem addressed in this dissertation is the following. Given a multi-hop question, a passage collection partitioned into topics, and a fixed retrieval and answering pipeline, decide \emph{before searching} whether restricting retrieval to a set of topics is safe, that is, whether the restricted set still contains every passage the question needs, and choose the restriction accordingly. A good decision rule should (i) never be worse than searching without any filter by more than a small, pre-declared margin, (ii) be much better than the original single-topic filter, and (iii) remain cheap enough to run on every query of an iterative pipeline.
+
+Three further requirements shape how the problem is studied. The evaluation must be free of leakage: no topic model, threshold or design choice may be fitted or selected on the questions used for the final comparison. The comparison with the original system must be fair: every system must use the same data, embeddings, language model, prompts and loop, differing only in the filtering step. And all of it must be possible with free resources only, without paid language-model APIs.
+
+\section{Research Objectives}
+\label{sec:objectives}
+
+The objectives of this work are:
+\begin{enumerate}
+  \item To reproduce the released AT-RAG system faithfully and to measure, separately from answer quality, how much evidence its single-topic filter removes before ranking.
+  \item To design TAE-R (Topic Adequacy Evaluation Router), an adaptive router that predicts whether one topic or three topics are adequate for a question and otherwise falls back to unfiltered search.
+  \item To evaluate TAE-R against the original filter, unfiltered search, earlier rule-based variants and an oracle upper bound under a frozen, leakage-safe protocol in which every final test set is used exactly once.
+  \item To test whether the findings replicate on further datasets (HotpotQA and MuSiQue), with a second topic model, with a hop-aware extension, and with a stronger retrieval backbone, and to measure their effect on end-to-end answer accuracy.
+\end{enumerate}
+
+\section{Contributions}
+\label{sec:contributions}
+
+The main contributions of this dissertation are:
+\begin{enumerate}
+  \item \textbf{A diagnosis of topic-filtered RAG.} Under a realistic shared passage pool, the original AT-RAG single-topic filter keeps all gold passages searchable for only 31.5\%, 36.2\% and 30.2\% of questions on 2WikiMultiHopQA, HotpotQA and MuSiQue. The loss happens before ranking and caps every downstream component.
+  \item \textbf{TAE-R, an adaptive topic router.} Two cheap probes (one on the topic model, one on a single corpus scan) feed fifteen features into two logistic-regression adequacy predictors, which choose between one topic, three topics and unfiltered search. TAE-R raises gold availability to 96.4\%, 94.7\% and 92.9\%.
+  \item \textbf{A controlled, leakage-safe evaluation.} With the original MiniLM retriever, TAE-R improves complete-evidence retrieval over the original filter by 9.4, 18.4 and 4.1 percentage points (all $p<10^{-12}$) and exact-match accuracy by 12.2 points on 2WikiMultiHopQA and 5.7 points on HotpotQA, while staying within one point of unfiltered search on all three datasets.
+  \item \textbf{Evidence that the gain grows with a stronger retriever.} With an E5 encoder and a BGE cross-encoder reranker applied identically to every method, TAE-R's advantage over the original grows to 23.2, 42.4 and 8.9 points of complete-evidence retrieval and to 17.6, 12.3 and 5.7 points of exact match, all statistically significant.
+  \item \textbf{Reported negative results.} A post-hoc search for better topic signals (TAE-R+) and a hop-aware second retrieval (TAE-R-H) did not give significant gains; TAE-R does not beat unfiltered search, and with the strong backbone it falls 1.1 and 2.2 points behind it on two datasets. These limits are stated alongside the positive results.
+  \item \textbf{A reproducible record.} Every rule was committed to a public repository before its result existed, and every result file is backed up with a SHA-256 checksum.
+\end{enumerate}
+
+\section{Scope}
+\label{sec:scope}
+
+The study is limited to English multi-hop question answering on the three benchmarks named above, in their processed form distributed with the AT-RAG code. Retrieval is dense and exact over a pool formed by the contexts of each dataset's evaluation split (21,100 to 66,609 passages), which is smaller and easier than open-domain retrieval over all of Wikipedia. End-to-end answers are generated by a free 7-billion-parameter model (Qwen2.5-7B-Instruct~\cite{qwen2025qwen25}) instead of GPT-4o and are scored with exact match and F1 instead of an LLM judge. Absolute numbers are therefore not comparable with those reported in the AT-RAG paper; comparisons between the systems studied here are, because they share every component except the one under test.
+
+\section{Thesis Organization}
+\label{sec:organization}
+
+\Cref{ch:literature} reviews the literature on retrieval-augmented generation, multi-hop question answering, topic modelling, query performance prediction and selective search. \Cref{ch:background} describes AT-RAG in detail together with the models and metrics used later. \Cref{ch:methods} presents the materials and methods: the data, the leakage-safe protocol, the topic models, the design of TAE-R and the evaluation pipelines. \Cref{ch:setup} gives the experimental setup. \Cref{ch:results} reports and discusses all results, including the replications, the strong-backbone experiments and the negative results. \Cref{ch:conclusions} concludes and outlines future work.

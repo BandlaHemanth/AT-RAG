@@ -1,0 +1,53 @@
+\chapter{Literature Review}
+\label{ch:literature}
+
+This chapter reviews the work on which this dissertation builds and positions its contribution. \Cref{sec:lit-rag} covers retrieval-augmented generation and dense retrieval, \cref{sec:lit-multihop} multi-hop question answering and iterative RAG, \cref{sec:lit-adaptive} adaptive retrieval, \cref{sec:lit-topics} topic modelling and topic-based retrieval, and \cref{sec:lit-qpp} query performance prediction and selective search, which supply the ideas behind the router proposed here. \Cref{sec:lit-eval} discusses evaluation practice and \cref{sec:lit-gaps} summarises the research gaps.
+
+\section{Retrieval-Augmented Generation and Dense Retrieval}
+\label{sec:lit-rag}
+
+Lewis et al.~\cite{lewis2020rag} introduced retrieval-augmented generation as the combination of a parametric generator with a non-parametric memory accessed by a neural retriever, and showed gains on knowledge-intensive tasks. The approach has since become the standard way to ground language models in external text; Gao et al.~\cite{gao2023ragsurvey} survey its many variants, which differ in what is retrieved, when, and how retrieved text is used.
+
+The retriever is usually a dense bi-encoder. Dense Passage Retrieval~\cite{karpukhin2020dpr} encodes questions and passages separately into vectors and ranks passages by inner product, outperforming sparse keyword retrieval on open-domain question answering. Sentence-BERT~\cite{reimers2019sbert} made such sentence embeddings practical, and small distilled models such as MiniLM~\cite{wang2020minilm} made them cheap; the \texttt{all-MiniLM-L6-v2} model used by AT-RAG belongs to this family. Later encoders trained with large-scale contrastive objectives, such as E5~\cite{wang2022e5} and BGE~\cite{xiao2023bge}, give markedly better retrieval quality at a moderate cost. A second stage frequently re-scores the best candidates with a cross-encoder, which reads the question and passage together; Nogueira and Cho~\cite{nogueira2019monobert} showed that a BERT cross-encoder reranker substantially improves passage ranking. Exact or approximate nearest-neighbour search libraries such as FAISS~\cite{johnson2021faiss} make dense search over large collections feasible.
+
+\section{Multi-Hop Question Answering and Iterative RAG}
+\label{sec:lit-multihop}
+
+Multi-hop benchmarks require combining facts from several passages. HotpotQA~\cite{yang2018hotpotqa} contains bridge questions, in which a first passage names an entity needed to find the second, and comparison questions about two named entities. 2WikiMultiHopQA~\cite{ho2020twowiki} adds compositional, inference and bridge-comparison questions built from Wikipedia and Wikidata, with reasoning paths that make each question genuinely multi-hop. MuSiQue~\cite{trivedi2022musique} composes two to four single-hop questions and filters out shortcuts, which makes it the hardest of the three.
+
+A single retrieval with the question as query often misses later hops, because the passages needed for them describe entities the question does not mention. Iterative methods interleave retrieval with reasoning. Chain-of-thought prompting~\cite{wei2022cot} elicits intermediate reasoning steps; IRCoT~\cite{trivedi2023ircot} uses each reasoning step as a new retrieval query and improves multi-step question answering on HotpotQA, 2WikiMultiHopQA and MuSiQue. Self-ask~\cite{press2023selfask} decomposes a question into explicit sub-questions, Iter-RetGen~\cite{shao2023iterretgen} alternates retrieval and generation, and FLARE~\cite{jiang2023flare} retrieves when the model's next sentence is uncertain. In dense retrieval, multi-hop dense retrieval~\cite{xiong2021mdr} conditions the second query on the first retrieved passage. These methods motivate the hop-aware variant studied in \cref{sec:res-taerh}.
+
+\section{Adaptive Retrieval}
+\label{sec:lit-adaptive}
+
+Adaptive methods change the retrieval strategy per query. Self-RAG~\cite{asai2024selfrag} trains a model to decide when to retrieve and to critique its own outputs with reflection tokens. Adaptive-RAG~\cite{jeong2024adaptiverag} trains a small classifier to predict question complexity and chooses between no retrieval, single-step retrieval and multi-step retrieval accordingly. AT-RAG~\cite{rezaei2024atrag}, described in detail in \cref{sec:bg-atrag}, adapts by assigning a topic to each query and restricting retrieval to that topic, inside an iterative loop with answer grading and query rewriting. Its authors note that performance depends strongly on the quality of the topic assignment and suggest adaptive topic assignment as future work. TAE-R follows this suggestion: like Adaptive-RAG it trains a light-weight predictor to choose a retrieval strategy per query, but the strategy it chooses is the extent of the topic filter, and the quantity it predicts is whether the filtered set still contains all the evidence.
+
+\section{Topic Modelling and Topic-Based Retrieval}
+\label{sec:lit-topics}
+
+BERTopic~\cite{grootendorst2022bertopic} clusters document embeddings to form topics: embeddings are reduced with UMAP~\cite{mcinnes2018umap}, clustered with HDBSCAN~\cite{campello2013hdbscan,mcinnes2017hdbscan}, and each cluster is described by class-based TF-IDF. HDBSCAN is density-based, does not require the number of clusters, and labels points in low-density regions as outliers (topic $-1$); the \texttt{hdbscan} library also gives a membership strength for new points. An alternative partition of normalised embeddings is spherical $k$-means~\cite{dhillon2001spherical}, which assigns every point to its most similar centroid and has no outlier class.
+
+Restricting search to clusters of documents rests on the cluster hypothesis~\cite{vanrijsbergen1979ir}, which states that closely associated documents tend to be relevant to the same requests. For multi-hop questions the hypothesis is strained: the passages a question needs are associated through the question, not necessarily with each other.
+
+\section{Query Performance Prediction and Selective Search}
+\label{sec:lit-qpp}
+
+Two lines of information-retrieval research provide the ideas behind TAE-R's features. Query performance prediction (QPP) estimates, without relevance judgements, how well a search will work for a query~\cite{carmel2010difficulty}. \emph{Pre-retrieval} predictors use only the query and collection statistics; the clarity score of Cronen-Townsend et al.~\cite{cronen2002predicting} is a classic example. \emph{Post-retrieval} predictors examine the ranked list, for instance through the weighted information gain of Zhou and Croft~\cite{zhou2007wig} or the score dispersion used by normalised query commitment~\cite{shtok2012nqc}. TAE-R's first probe is a pre-retrieval predictor in this sense, and its second probe is a post-retrieval predictor.
+
+Selective search~\cite{kulkarni2015selective} partitions a collection into topical shards and searches only the shards predicted to contain relevant documents; resource-selection methods such as ReDDE~\cite{si2003redde} estimate, from a sample of top-ranked documents, how relevant documents are distributed over shards. The topic filter of AT-RAG is a form of selective search with exactly one shard, and TAE-R's second probe, which measures how the top-ranked passages are spread across topics, is close in spirit to these resource-selection estimates. The uncertainty signals TAE-R computes from topic similarities, namely the top score, the margin between the two best topics and the entropy of the score distribution, are standard confidence measures in machine learning~\cite{hendrycks2017baseline,settles2009active}.
+
+\section{Evaluation of Question Answering}
+\label{sec:lit-eval}
+
+Exact match and token-level F1, introduced with SQuAD~\cite{rajpurkar2016squad}, remain the standard automatic metrics for extractive and short-answer question answering, and the three multi-hop benchmarks report them. They are strict: a correct answer phrased differently scores zero, a problem that grows with free-form LLM outputs~\cite{kamalloo2023evaluating}. LLM judges~\cite{zheng2023judge} score answers more leniently and correlate better with human judgement, but they are costly and introduce a second model whose biases must be controlled; the AT-RAG paper uses a GPT-4 judge. For comparing two systems on the same questions, paired tests are appropriate: the bootstrap~\cite{efron1993bootstrap} gives confidence intervals for the difference, McNemar's test~\cite{mcnemar1947} tests paired binary outcomes, and equivalence can be claimed only within a margin declared in advance~\cite{lakens2017equivalence}.
+
+\section{Research Gaps}
+\label{sec:lit-gaps}
+
+The review identifies four gaps that this dissertation addresses.
+\begin{enumerate}
+  \item \textbf{The evidence cost of topic filtering is unmeasured.} AT-RAG and related work report answer quality, but not how often the topic filter removes evidence a multi-hop question needs before ranking.
+  \item \textbf{Topic filters are not adaptive in extent.} AT-RAG always keeps exactly one topic. Adaptive RAG methods adapt the number of retrieval steps, not the scope of a filter, and the authors of AT-RAG name adaptive topic assignment as open work.
+  \item \textbf{Ideas from QPP and selective search have not been applied to RAG topic filters.} Predicting whether a restricted search space is adequate is a resource-selection problem, but it has not been posed for multi-hop RAG.
+  \item \textbf{Comparisons are rarely controlled and leakage-safe.} In the released AT-RAG code the topic model is fitted on the same file whose contexts form the evaluation store; the evaluation uses a lenient judge and does not separate retrieval effects from generation effects. A comparison in which the systems differ only in the filter, with every test set used once, is missing.
+\end{enumerate}

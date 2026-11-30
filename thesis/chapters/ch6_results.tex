@@ -1,3 +1,404 @@
-\chapter{Results}
+\chapter{Results and Discussion}
 \label{ch:results}
-[In preparation.]
+
+This chapter reports the results in the order in which they were obtained: the choices made on validation data (\cref{sec:res-topicselect,sec:res-gate2}), the single final run on 2WikiMultiHopQA (\cref{sec:res-final,sec:res-availability,sec:res-routes,sec:res-types,sec:res-k2,sec:res-cost}), end-to-end question answering (\cref{sec:res-e2e,sec:res-faithful}), the replication on HotpotQA and MuSiQue (\cref{sec:res-replication}), the two negative results (\cref{sec:res-taerplus,sec:res-taerh}) and the strong-backbone experiments (\cref{sec:res-backbone}). \Cref{sec:discussion} discusses the findings. Unless stated otherwise, ``points'' are percentage points, intervals are paired-bootstrap 95\% confidence intervals and $p$-values are from the exact McNemar test.
+
+\section{Topic-Model Selection and Gate 1}
+\label{sec:res-topicselect}
+
+\Cref{tab:topicselect} shows the five candidates on the 2WikiMultiHopQA validation fold (4,576 questions, 56,655 passages). Unfiltered search reaches 16.28\% $\allgold{5}$. Every topic model's strict filter falls far below it: the best, H3, reaches 6.03\% and H2 5.22\%. Applying the selection rule mechanically, all five candidates are admissible; H3 and H2 are within one point on strict $\allgold{5}$ (a gap of 37 questions), within one point on strict $\recall{5}$ (31.01\% against 30.74\%) and on oracle three-topic coverage (97.64\% against 96.88\%), and H2 searches a smaller share of the corpus (0.383 against 0.387). H2 was therefore selected; H2 and H3 are practically equivalent.
+
+\begin{table}[t]
+\centering
+\caption[Topic-model candidates on the validation fold]{Topic-model candidates on the 2WikiMultiHopQA validation fold. Strict: the original single-topic filter. One-/three-topic coverage: share of questions whose gold passages all lie in the best one or three topics.}
+\label{tab:topicselect}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Strict filter} & Searched & Oracle & \multicolumn{2}{c}{Coverage} \\
+\cmidrule(lr){2-3}\cmidrule(lr){6-7}
+Model & $\allgold{5}$ & $\recall{5}$ & share & $\allgold{5}$ & one topic & three topics \\
+\midrule
+H1 & 4.70 & 27.95 & 0.283 & 20.39 & 32.28 & 96.77 \\
+\textbf{H2} & \textbf{5.22} & \textbf{31.01} & \textbf{0.383} & \textbf{19.93} & \textbf{36.54} & \textbf{97.64} \\
+H3 & 6.03 & 30.74 & 0.387 & 19.84 & 35.36 & 96.88 \\
+K1 & 3.12 & 16.44 & 0.019 & 22.47 & 16.22 & 91.67 \\
+K2 & 1.73 & 13.76 & 0.005 & 25.31 & 8.76 & 84.24 \\
+\midrule
+Unfiltered & 16.28 & 48.54 & 1.000 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Gate 1.} With H2, the gold passages of 63.46\% of validation questions lie in two or more topics (one minus the one-topic coverage). This is far above the 20\% threshold, so multi-topic routing is a main contribution, as declared. With $k$-means, which has no outlier label, the rate is even higher (83.78\% for K1 and 91.24\% for K2), so the outcome does not depend on how outliers are treated. In plain terms, for most multi-hop questions no single topic holds all the evidence, and the single-topic filter of AT-RAG is bound to lose some of it.
+
+\section{TAE-R on the Validation Fold and Gate 2}
+\label{sec:res-gate2}
+
+\Cref{tab:validation} reports all methods on the validation fold with H2. TAE-R reaches 16.17\% $\allgold{5}$, against 16.28\% for unfiltered search and 5.22\% for the original filter; the rule-based variants lie in between (TAE V1 11.10\%, TAE V2 13.51\%). The difference between TAE-R and unfiltered search is $-0.11$ points with interval $[-0.22, 0.00]$, inside the $\pm1$-point margin, so \textbf{Gate~2 declares TAE-R equivalent to unfiltered search}. TAE-R-P1 is also equivalent ($-0.15$ points, $[-0.28,-0.02]$). Because TAE-R's cost is one full scan plus the centroid scores, about 0.6\% above unfiltered search, no efficiency advantage is claimed. With K2 the outcome is the same: TAE-R 16.06\% ($-0.22$ points, equivalent), strict 1.73\%.
+
+\begin{table}[t]
+\centering
+\caption[Validation results and Gate 2]{Validation results with H2 (4,576 questions). Similarity computations per question include all probes. Routes: number of questions sent to S1, S3 and unfiltered search.}
+\label{tab:validation}
+\small
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrr}
+\toprule
+Method & $\allgold{5}$ & $\recall{5}$ & Searched share & Similarity comp. & Routes (S1/S3/unf.) \\
+\midrule
+Unfiltered & 16.28 & 48.54 & 1.000 & 56,655 & -- \\
+\textbf{TAE-R} & \textbf{16.17} & \textbf{48.41} & 0.922 & 56,971 & 53 / 769 / 3,754 \\
+TAE-R-P1 & 16.13 & 48.04 & 0.975 & 55,535 & 212 / 31 / 4,333 \\
+TAE V2 & 13.51 & 43.46 & 0.804 & 45,524 & -- \\
+TAE V1 & 11.10 & 39.78 & 0.681 & 38,600 & -- \\
+Fixed three & 6.38 & 32.64 & 0.386 & 21,861 & -- \\
+Strict (original) & 5.22 & 31.01 & 0.383 & 21,686 & -- \\
+Oracle & 19.93 & 51.67 & 0.468 & 26,517 & -- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Final Retrieval Results on 2WikiMultiHopQA}
+\label{sec:res-final}
+
+The final evaluation set (11,976 questions, 56,680 passages) was run once with the saved predictors. \Cref{tab:final2wiki} gives the results and \cref{tab:final2wiki-stats} the paired comparisons.
+
+\begin{table}[t]
+\centering
+\caption[Final retrieval results on 2WikiMultiHopQA]{Final retrieval results on 2WikiMultiHopQA (H2, 11,976 questions, run once).}
+\label{tab:final2wiki}
+\small
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrr}
+\toprule
+Method & $\allgold{5}$ & $\recall{5}$ & $\allgold{10}$ & Searched share & Similarity comp. \\
+\midrule
+Strict (original AT-RAG) & 7.08 & 30.83 & 9.74 & 0.373 & 21,134 \\
+Fixed three & 8.07 & 32.61 & 11.12 & 0.377 & 21,355 \\
+TAE V1 & 12.50 & 40.63 & 17.13 & 0.668 & 37,848 \\
+TAE V2 & 14.21 & 44.01 & 19.36 & 0.788 & 44,645 \\
+\textbf{TAE-R} & \textbf{16.52} & \textbf{48.72} & \textbf{22.44} & 0.868 & 56,996 \\
+TAE-R-P1 & 16.38 & 48.32 & 22.34 & 0.975 & 55,560 \\
+Unfiltered & 16.65 & 48.88 & 22.68 & 1.000 & 56,680 \\
+Oracle (upper bound) & 20.87 & 52.24 & 27.05 & 0.453 & 25,652 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption[Paired comparisons on 2WikiMultiHopQA]{Paired comparisons of $\allgold{5}$ on the 2WikiMultiHopQA final set. Helps / hurts: questions solved only by the first / only by the second method.}
+\label{tab:final2wiki-stats}
+\small
+\begin{tabular}{lrcrrl}
+\toprule
+Comparison & Difference & 95\% CI & Helps / hurts & $p$ & Decision \\
+\midrule
+TAE-R vs strict & $+9.44$ & $[+8.87, +10.03]$ & 1,233 / 102 & $<10^{-200}$ & better \\
+TAE-R vs unfiltered & $-0.13$ & $[-0.23, -0.03]$ & 10 / 25 & 0.017 & equivalent \\
+TAE-R-P1 vs unfiltered & $-0.27$ & $[-0.37, -0.18]$ & 2 / 34 & $<10^{-7}$ & equivalent \\
+TAE V2 vs strict & $+7.13$ & $[+6.60, +7.66]$ & 956 / 102 & $<10^{-170}$ & better \\
+Strict vs unfiltered & $-9.57$ & $[-10.15, -8.98]$ & 111 / 1,257 & $<10^{-200}$ & worse \\
+Oracle vs unfiltered & $+4.22$ & $[+3.86, +4.58]$ & 505 / 0 & $<10^{-150}$ & better \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+TAE-R reaches 16.52\% $\allgold{5}$ against 7.08\% for the original filter, a gain of 9.44 points: it solves 1,233 questions that the original misses and loses 102. It is 0.13 points below unfiltered search; the difference is detectable at this sample size ($p=0.017$) but small and inside the pre-declared margin, so TAE-R is equivalent to unfiltered search. The rule-based TAE V2 recovers about three quarters of the gain (7.13 points), which shows that the learned router adds a further 2.3 points over hand-set rules. The oracle, which knows where the gold passages are, reaches 20.87\%: filtering \emph{can} help, by 4.22 points over unfiltered search, if one knows which topics to keep. \Cref{fig:final-minilm} shows the same pattern on all three datasets.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{final_allgold_minilm.pdf}
+\caption[Final AllGold@5 on the three datasets (MiniLM)]{Final $\allgold{5}$ of every method on the three datasets with the MiniLM retriever. Orange: the original single-topic filter; blue: TAE-R.}
+\label{fig:final-minilm}
+\end{figure}
+
+\section{Why the Original Filter Fails: Gold Availability}
+\label{sec:res-availability}
+
+Gold availability, the share of questions whose gold passages all lie in the set a method searches, is the ceiling on that method's $\allgold{k}$. \Cref{fig:availability} shows it for the three datasets. The original single-topic filter keeps all the evidence searchable for only 31.50\% of 2WikiMultiHopQA questions, 36.22\% of HotpotQA questions and 30.21\% of MuSiQue questions. For about two thirds of questions it removes at least one needed passage before ranking, and nothing later in the pipeline can recover it. With K2 topics the original mechanism keeps the evidence for only 9.86\% of 2WikiMultiHopQA questions.
+
+TAE-R raises availability to 96.44\%, 94.67\% and 92.85\%. The rule-based variants lie in between (TAE V1 65--72\%, TAE V2 81--83\%). This is the clearest explanation of the results: the original filter's loss happens before ranking, and TAE-R avoids almost all of it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{gold_availability.pdf}
+\caption[Gold availability by method]{Gold availability: share of questions whose gold passages all lie inside the searched set, on each final set (H2 topics).}
+\label{fig:availability}
+\end{figure}
+
+\section{How TAE-R Routes, and the Oracle Gap}
+\label{sec:res-routes}
+
+On the 2WikiMultiHopQA final set, TAE-R sends 559 questions (4.67\%) to one topic, 3,038 (25.37\%) to three topics and 8,379 (69.96\%) to unfiltered search. Its filtered routes are adequate (contain all gold passages) for 78.89\% of S1 decisions and 89.86\% of S3 decisions, and on those questions its $\allgold{5}$ is within about one point of unfiltered search (S1: 21.11\% against 22.18\%; S3: 20.87\% against 21.17\%). TAE-R is therefore a conservative router: it filters only when confident, and its small loss against unfiltered search comes from the 10--21\% of filtered routes that are inadequate. It filters more often on HotpotQA (65\% of questions) and MuSiQue (51\%) than on 2WikiMultiHopQA (30\%).
+
+The oracle gap is the set of questions solved by the oracle filter but not by unfiltered search: 505 questions (4.22\%) on 2WikiMultiHopQA. TAE-R solves only 10 of them; it routed 378 of them to unfiltered search. For these questions, removing distracting passages would have helped, but none of TAE-R's signals predicts this reliably. The unrealised headroom therefore lies in recognising \emph{when} a filter would help, not in the filters themselves.
+
+\section{Results by Question Type}
+\label{sec:res-types}
+
+\Cref{fig:bytype} breaks down $\allgold{5}$ on 2WikiMultiHopQA by question type. TAE-R improves on the original filter in every type, most on comparison questions (14.87\% to 44.79\%), whose two passages concern two named entities that often fall in different topics. On compositional and inference questions all methods are low (below 14\%), because the second passage describes an entity the question does not name. Bridge-comparison questions need four gold passages, two of which are about entities the question never mentions; no method, including the oracle, places all four in the top 5 (or the top 10) with a single dense query. This caps the overall $\allgold{5}$ at 78.06\% for every method, a property of the metric rather than of any router; on these questions TAE-R still retrieves more gold passages than the original (mean 1.490 against 0.907 of 4).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{by_type_2wiki.pdf}
+\caption[AllGold@5 by question type on 2WikiMultiHopQA]{$\allgold{5}$ by question type on the 2WikiMultiHopQA final set (H2). Numbers of questions in brackets.}
+\label{fig:bytype}
+\end{figure}
+
+On HotpotQA, TAE-R raises bridge questions from 13.43\% to 29.28\% and comparison questions from 28.25\% to 56.58\%. On MuSiQue, complete evidence collapses as the number of hops grows: 2-hop 10.78\% (strict) and 18.50\% (TAE-R), 3-hop 1.74\% and 2.08\%, 4-hop 0\% for both. Even so, TAE-R retrieves more gold passages than the original at every hop count (mean gold hits at 5 for 4-hop questions: 0.936 against 0.583).
+
+\section{Secondary Topic Model}
+\label{sec:res-k2}
+
+With the K2 topics ($k$-means, 300 topics, no outliers) the original mechanism is far worse: 3.38\% $\allgold{5}$ on the final set, because small topics make the single-topic filter very narrow. TAE-R reaches 16.44\%, 13.06 points above strict ($[+12.42,+13.70]$, 1,614 helps against 50 hurts) and equivalent to unfiltered search ($-0.21$ points, $[-0.32,-0.10]$). The K2 oracle reaches 26.77\% while searching only 1.6\% of the corpus, 10.12 points above unfiltered search, which confirms that a good filter exists but that the router's features do not find it. The main finding therefore does not depend on the topic model.
+
+\section{Cost and Latency}
+\label{sec:res-cost}
+
+\Cref{fig:costacc} plots accuracy against the share of the corpus searched. The original filter is cheap because it searches 37\% of the corpus, but it is also the least accurate; TAE-R and unfiltered search are accurate and search most of it. Measured on one CPU thread over 1,000 validation questions (\cref{tab:latency}), retrieval takes 27.16 ms per question for unfiltered search, 28.59 ms for the original filter and 35.14 ms for TAE-R, of which 19.24 ms is the question embedding common to all. TAE-R adds about 8 ms over unfiltered search and 6.5 ms over the original filter, which is negligible next to the 16--24 seconds the language model needs per question. At this corpus size, topic filtering saves no time: a full exact scan takes about 7.7 ms. No efficiency claim is made for TAE-R.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{cost_accuracy_2wiki.pdf}
+\caption[Accuracy against searched share on 2WikiMultiHopQA]{Accuracy against the mean share of the corpus searched, 2WikiMultiHopQA final set (H2).}
+\label{fig:costacc}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption[Retrieval latency]{Retrieval latency in milliseconds per question (one CPU thread, 1,000 validation questions after 20 warm-up questions, H2). Total includes the 19.24 ms question embedding.}
+\label{tab:latency}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Method & Total & Without embedding & Topic inference & Membership + routing & Scan \\
+\midrule
+Unfiltered & 27.16 & 7.93 & -- & -- & 7.71 \\
+Strict (original) & 28.59 & 9.35 & 6.28 & -- & 2.96 \\
+TAE V1 & 30.66 & 11.42 & 6.28 & -- & 5.00 \\
+TAE V2 & 69.06 & 49.83 & 6.28 & 37.26 & 6.11 \\
+TAE-R & 35.14 & 15.90 & 6.28 & 1.68 & 7.73 \\
+TAE-R-P1 & 34.79 & 15.55 & 6.28 & 1.55 & 7.64 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{End-to-End Question Answering on 2WikiMultiHopQA}
+\label{sec:res-e2e}
+
+\Cref{tab:e2e2wiki} reports the controlled pipeline on the 500 end-to-end questions (1,500 runs, all completed). AT-RAG with TAE-R answers 29.6\% of questions exactly, against 17.4\% for the original AT-RAG: a gain of 12.2 points ($[+8.4,+16.0]$, 81 questions gained against 20 lost, $p=6.9\times10^{-10}$), with a similar gain in F1 (11.7 points). AT-RAG without any filter reaches 28.8\%, and TAE-R is not significantly different from it ($+0.8$ points, $[-1.4,+3.0]$, $p=0.59$).
+
+\begin{table}[t]
+\centering
+\caption[End-to-end results on 2WikiMultiHopQA]{End-to-end results of the controlled AT-RAG pipeline on 500 2WikiMultiHopQA final questions (MiniLM retriever, Qwen2.5-7B). First retrieval: $\allgold{5}$ of the first retrieval of the loop.}
+\label{tab:e2e2wiki}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+System & EM & F1 & Errors & First retrieval & Iterations & LLM calls \\
+\midrule
+Original AT-RAG (strict) & 17.4 & 24.7 & 9 & 6.2 & 4.92 & 11.20 \\
+AT-RAG without filter & 28.8 & 36.3 & 11 & 16.4 & 4.91 & 11.30 \\
+\textbf{AT-RAG with TAE-R} & \textbf{29.6} & \textbf{36.4} & 10 & 16.4 & 4.92 & 11.31 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Retrieval completeness is the main driver of answer correctness. When the first retrieval held all gold passages, TAE-R answered 76.83\% of questions exactly (82 questions); when it did not, 20.33\%. The original AT-RAG achieved complete first retrieval for only 31 questions. By type, TAE-R's largest answer gains are on comparison questions (36.9\% to 67.6\%) and bridge-comparison questions (31.0\% to 42.0\%). All systems reach the five-iteration cap for about 97\% of questions, because the 7B graders rarely accept an answer; the comparison is unaffected because the loop behaves the same in every system.
+
+\section{Faithful Reproduction of the Released AT-RAG}
+\label{sec:res-faithful}
+
+The released code, run unedited with its supplied topic model and store and only the language model substituted, completed all 500 \texttt{test\_subsampled} questions with 22.0\% EM and 30.0\% F1 (15 output-parsing errors, 4.83 iterations and 10.99 language-model calls on average). This confirms that the original system runs end to end with a free model. It is not directly comparable with \cref{tab:e2e2wiki}: its store holds about 5,000 passages that include every gold passage of the evaluated questions, its topic model was fitted on those same contexts, and it uses temperature 0.7 and the unclarified grader prompts. It is also not comparable with the paper's scores, which come from GPT-4o and a GPT-4 judge.
+
+\section{Replication on HotpotQA and MuSiQue}
+\label{sec:res-replication}
+
+The frozen pipeline was applied to the two further datasets without any selection or tuning on them. \Cref{tab:replication} summarises the final retrieval results and \cref{tab:replication-e2e} the end-to-end runs.
+
+\begin{table}[t]
+\centering
+\caption[Replication: final retrieval]{Final $\allgold{5}$ on the three datasets (MiniLM, H2 settings, each final set run once), and TAE-R's paired differences.}
+\label{tab:replication}
+\small
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrr}
+\toprule
+ & 2Wiki & HotpotQA & MuSiQue \\
+\midrule
+Final questions / passages & 11,976 / 56,680 & 6,805 / 66,609 & 1,817 / 21,100 \\
+Strict (original) & 7.08 & 16.44 & 6.16 \\
+TAE V2 & 14.21 & 29.76 & 8.97 \\
+\textbf{TAE-R} & \textbf{16.52} & \textbf{34.83} & \textbf{10.29} \\
+Unfiltered & 16.65 & 35.03 & 10.29 \\
+Oracle & 20.87 & 40.22 & 12.49 \\
+\midrule
+TAE-R vs strict & $+9.44$ [$+8.87$, $+10.03$] & $+18.38$ [$+17.38$, $+19.41$] & $+4.13$ [$+3.03$, $+5.28$] \\
+\quad helps / hurts, $p$ & 1,233 / 102, $<10^{-200}$ & 1,339 / 88, $8\times10^{-288}$ & 93 / 18, $2\times10^{-13}$ \\
+TAE-R vs unfiltered & $-0.13$ [$-0.23$, $-0.03$] & $-0.21$ [$-0.34$, $-0.09$] & 0.00 [0.00, 0.00] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+All three pre-stated hypotheses are confirmed on both new datasets. The original filter is far below unfiltered search (H1: $-18.59$ points on HotpotQA, $-4.13$ on MuSiQue); TAE-R is better than the original (H2: $+18.38$ and $+4.13$ points, both $p<10^{-12}$); and TAE-R is equivalent to unfiltered search (H3: $-0.21$ and $0.00$ points). On MuSiQue TAE-R filtered 921 of the 1,817 questions, yet every filtered route kept the top 5 unchanged, so its result is identical to unfiltered search question by question.
+
+\begin{table}[t]
+\centering
+\caption[Replication: end-to-end]{End-to-end exact match (\%) of the controlled pipeline (MiniLM), with TAE-R's paired difference from the original.}
+\label{tab:replication-e2e}
+\small
+\begin{tabular}{lrrr}
+\toprule
+ & 2Wiki (500) & HotpotQA (300) & MuSiQue (300) \\
+\midrule
+Original AT-RAG & 17.4 & 29.3 & 7.3 \\
+Without filter & 28.8 & 35.7 & 9.3 \\
+\textbf{With TAE-R} & \textbf{29.6} & \textbf{35.0} & \textbf{8.3} \\
+\midrule
+TAE-R vs original & $+12.2$ [$+8.4$, $+16.0$] & $+5.67$ [$+0.67$, $+10.67$] & $+1.0$ [$-2.3$, $+4.3$] \\
+\quad $p$ & $6.9\times10^{-10}$ & 0.040 & 0.70 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At answer level the gain replicates on HotpotQA (5.67 points, $p=0.040$) but is smaller than on 2WikiMultiHopQA and has a wider interval with 300 questions. On MuSiQue the retrieval gain is significant (first-retrieval $\allgold{5}$ $+3.3$ points, $p=0.031$) but the answer gain is not ($+1.0$ point, $p=0.70$): every system is near the floor, with complete first evidence for only 5--8\% of questions, and 300 questions cannot resolve a difference of this size.
+
+\section{Negative Result 1: Searching for Better Topic Signals (TAE-R+)}
+\label{sec:res-taerplus}
+
+After the final 2WikiMultiHopQA run, a post-hoc exploration asked whether any other use of topic signals could beat unfiltered search. To avoid using the test set, the validation fold was split by a fixed hash into a tuning half and a confirmation half. Five families were tried on the tuning half: soft boosting of the probe's top topics, topic-diverse top-$k$ lists, their combination, a probe-mass coverage filter and a gradient-boosting predictor. The best, a top-$k$ list with at most three passages per topic, was then scored once on the confirmation half: $+0.43$ points over unfiltered search with interval $[-0.09,+0.96]$ for H2, and $+0.22$ points, $[-0.13,+0.56]$, for K2. The pre-declared condition for running it on the final set, an interval entirely above zero, was not met, so TAE-R+ was not run on the final set. None of the pre-retrieval topic signals tried gives a reliable gain over unfiltered dense retrieval, although topic diversity shows a small, non-significant positive trend.
+
+\section{Negative Result 2: Hop-Aware Retrieval (TAE-R-H)}
+\label{sec:res-taerh}
+
+The remaining failures are second-hop passages that the question does not describe. TAE-R-H (\cref{sec:extensions}) adds a second retrieval whose query combines the question with the best first-hop passage. Its configuration was selected on the 2WikiMultiHopQA validation fold and applied once to each final set. \Cref{tab:taerh} gives the final results on HotpotQA and MuSiQue.
+
+\begin{table}[t]
+\centering
+\caption[Hop-aware TAE-R]{TAE-R-H on the HotpotQA and MuSiQue final sets ($\allgold{5}$, MiniLM). ``Topics'': hop 2 routed by TAE-R; ``none'': hop 2 over the whole corpus.}
+\label{tab:taerh}
+\small
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrr}
+\toprule
+Dataset & TAE-R & TAE-R-H (topics) & TAE-R-H (none) & vs TAE-R (topics) & $p$ \\
+\midrule
+HotpotQA (6,805) & 34.83 & 35.31 & 35.36 & $+0.48$ [$-0.31$, $+1.25$] & 0.23 \\
+MuSiQue (1,817) & 10.29 & 10.90 & 10.90 & $+0.61$ [$-0.55$, $+1.71$] & 0.34 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+The gains are small and not significant, so hypothesis H4 is not confirmed on these datasets. Routing the second hop by topic and not routing it are equivalent. The breakdown by type explains why the overall effect is small: on HotpotQA bridge questions, where the second entity is not named, the second hop raises $\allgold{5}$ by 3.0 points (29.28\% to 32.28\%), while on comparison questions, which already name both entities, it pushes out gold passages that the first hop had found and loses 9.4 points (56.58\% to 47.18\%). On MuSiQue the 2-hop questions gain 1.5 points and the 3- and 4-hop questions remain near zero. The second hop doubles the number of similarity computations. Applying the second hop only to bridge-type questions is a natural next step, but because this idea comes from inspecting the final results it is left as future work. [The 2WikiMultiHopQA results of TAE-R-H are to be added from the run log.]
+
+\section{Strong Retrieval Backbone}
+\label{sec:res-backbone}
+
+\subsection{Selection on the validation fold}
+\label{sec:res-backbone-select}
+
+\Cref{tab:backbone-select} shows the ten candidate backbones on the 2WikiMultiHopQA validation fold, scored by unfiltered search. Replacing MiniLM by a stronger encoder more than doubles complete-evidence retrieval (16.28\% to about 36\%), and a cross-encoder adds about two points more. By the pre-declared rule, \textbf{E5-base with the BGE reranker on the top 20} was chosen (38.29\%).
+
+\begin{table}[t]
+\centering
+\caption[Backbone selection]{Backbone candidates on the 2WikiMultiHopQA validation fold: $\allgold{5}$ / $\recall{5}$ of unfiltered search. MiniLM unfiltered on the same fold: 16.28 / 48.54.}
+\label{tab:backbone-select}
+\small
+\begin{tabular}{lccccc}
+\toprule
+ & & \multicolumn{2}{c}{MiniLM-L12 reranker} & \multicolumn{2}{c}{BGE reranker} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Encoder & No reranker & top 20 & top 50 & top 20 & top 50 \\
+\midrule
+BGE-base & 35.77 / 64.61 & 36.08 / 65.66 & 36.25 / 66.05 & 37.94 / 66.58 & 37.94 / 66.96 \\
+E5-base & 35.53 / 64.50 & 36.76 / 65.77 & 36.63 / 66.07 & \textbf{38.29} / 66.50 & 38.18 / 66.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Final retrieval with the strong backbone}
+
+\Cref{tab:backbone-final} and \cref{fig:backbone} give the final results with the chosen backbone, with routes and topic labels unchanged from the MiniLM runs.
+
+\begin{table}[t]
+\centering
+\caption[Final retrieval with the strong backbone]{Final $\allgold{5}$ with the strong backbone (E5-base + BGE reranker, top 20; routes frozen). Last column: TAE-R with MiniLM, for reference.}
+\label{tab:backbone-final}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Dataset & Strict & TAE-R & TAE-R-P1 & Unfiltered & Oracle & TAE-R (MiniLM) \\
+\midrule
+2Wiki & 13.86 & \textbf{37.05} & 37.17 & 38.16 & 40.41 & 16.52 \\
+HotpotQA & 28.95 & \textbf{71.39} & 73.12 & 73.62 & 77.65 & 34.83 \\
+MuSiQue & 9.52 & \textbf{18.44} & 17.78 & 18.60 & 23.00 & 10.29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{backbone_bars.pdf}
+\caption[Original filter and TAE-R with both retrievers]{$\allgold{5}$ of the original filter and TAE-R with the MiniLM retriever and with the strong backbone, on the three final sets.}
+\label{fig:backbone}
+\end{figure}
+
+Every method improves (H9 confirmed), but very unevenly. The original filter gains 3 to 13 points, because the passages it removes before ranking stay removed; TAE-R gains 8 to 37 points, because it keeps the evidence searchable and the better ranker can now place it in the top 5. TAE-R's advantage over the original therefore grows to $+23.19$ points on 2WikiMultiHopQA ($[+22.39,+23.96]$; 2,853 questions gained, 76 lost), $+42.44$ on HotpotQA ($[+41.26,+43.66]$; 2,953 / 65) and $+8.92$ on MuSiQue ($[+7.48,+10.40]$; 179 / 17), all with $p<10^{-30}$ (H7 confirmed). $\recall{5}$ shows the same picture (TAE-R 65.7\%, 85.0\% and 49.5\% against 38.4\%, 50.7\% and 31.1\% for the original).
+
+Hypothesis H8 is only partly confirmed. TAE-R is equivalent to unfiltered search on MuSiQue ($-0.17$ points, $[-0.77,+0.44]$) but falls just outside the margin on 2WikiMultiHopQA ($-1.11$ points, $[-1.34,-0.88]$; 34 helps against 167 hurts) and on HotpotQA ($-2.23$ points, $[-2.67,-1.81]$). With a sharper ranker, the gold passages that TAE-R's filtered routes occasionally exclude are found by unfiltered search more often, so the small residual cost of routing becomes visible. TAE-R-P1, which filters less, stays within the margin on HotpotQA ($-0.50$ points). These results are reported as they are; nothing was changed after they were seen.
+
+\subsection{End-to-end question answering with the strong backbone}
+
+\Cref{tab:backbone-e2e} and \cref{fig:em} report the controlled pipeline with the strong backbone inside every system, on the same end-to-end questions as before.
+
+\begin{table}[t]
+\centering
+\caption[End-to-end results with the strong backbone]{End-to-end exact match and F1 (\%) with the strong backbone, and TAE-R's paired difference from the original AT-RAG.}
+\label{tab:backbone-e2e}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{2Wiki (500)} & \multicolumn{2}{c}{HotpotQA (300)} & \multicolumn{2}{c}{MuSiQue (300)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+System & EM & F1 & EM & F1 & EM & F1 \\
+\midrule
+Original AT-RAG & 23.2 & 30.6 & 31.7 & 43.1 & 8.3 & 17.0 \\
+Without filter & 40.6 & 47.5 & 44.0 & 55.1 & 13.3 & 23.8 \\
+\textbf{With TAE-R} & \textbf{40.8} & \textbf{48.9} & \textbf{44.0} & \textbf{55.7} & \textbf{14.0} & \textbf{24.3} \\
+\midrule
+TAE-R vs original (EM) & \multicolumn{2}{c}{$+17.6$ [$+13.4$, $+22.0$]} & \multicolumn{2}{c}{$+12.3$ [$+7.0$, $+18.0$]} & \multicolumn{2}{c}{$+5.7$ [$+2.3$, $+9.0$]} \\
+\quad gained / lost, $p$ & \multicolumn{2}{c}{112 / 24, $9\times10^{-15}$} & \multicolumn{2}{c}{58 / 21, $4\times10^{-5}$} & \multicolumn{2}{c}{22 / 5, 0.0015} \\
+TAE-R vs no filter (EM) & \multicolumn{2}{c}{$+0.2$ [$-1.8$, $+2.2$]} & \multicolumn{2}{c}{0.0 [$-3.3$, $+3.3$]} & \multicolumn{2}{c}{$+0.7$ [$-2.0$, $+3.3$]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{em_bars.pdf}
+\caption[Exact match with both retrievers]{End-to-end exact match of the three systems with the MiniLM retriever (left) and with the strong backbone (right).}
+\label{fig:em}
+\end{figure}
+
+With the strong backbone, AT-RAG with TAE-R answers 40.8\% of 2WikiMultiHopQA questions exactly, against 23.2\% for the original AT-RAG, and the exact-match gain over the original is significant on all three datasets: 17.6, 12.3 and 5.7 points. On MuSiQue, where the gain with MiniLM was not significant, it now is ($p=0.0015$). TAE-R also has the highest F1 of the three systems on every dataset. Against AT-RAG without a filter there is no significant difference on any dataset; with 300 to 500 questions this does not establish equivalence within one point, so the result is stated as ``no significant difference''.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{The original filter's cost is structural.} Across three datasets, two topic models and two retrievers, the same pattern holds: AT-RAG's single-topic filter removes needed evidence for about two thirds of multi-hop questions before ranking, and this loss caps every later component. The authors of AT-RAG anticipated that an incorrect topic assignment lowers retrieval precision~\cite{rezaei2024atrag}; the measurements here show that for multi-hop questions the problem is not only incorrect assignments but the restriction to a single topic itself, since 63\% of validation questions have evidence in two or more topics even under the best topic model. The cluster hypothesis~\cite{vanrijsbergen1979ir}, on which topic filtering rests, does not hold for the passages of one multi-hop question, which are related through the question rather than to each other. The paper's own evaluation, with a store of about 5,000 passages built from the evaluated questions and a topic model fitted on those same contexts, is unlikely to reveal this effect; a realistic shared pool does.
+
+\paragraph{Why TAE-R works.} TAE-R repairs the loss by predicting whether a filter is adequate, using the two kinds of evidence available before a search: how certain the topic model is (a pre-retrieval signal, as in query performance prediction~\cite{cronen2002predicting}) and how the top passages of one scan are spread over topics (a post-retrieval, resource-selection signal~\cite{zhou2007wig,si2003redde}). The ablation shows that the corpus probe matters: without it the router filters far less often (243 against 822 filtered validation questions) at a similar accuracy. The rule-based variants confirm the direction but recover only part of the gain. In the terms of Adaptive-RAG~\cite{jeong2024adaptiverag}, TAE-R is a learned, per-query choice of retrieval strategy; what it adapts is the scope of the topic filter.
+
+\paragraph{Stronger retrievers widen the gap.} An important finding is that the advantage over the original grows when the retriever improves, from 9.4 to 23.2 points on 2WikiMultiHopQA and from 18.4 to 42.4 on HotpotQA. The reason is the availability ceiling: a better ranker exploits evidence that is searchable, but cannot recover evidence a filter has removed. Systems that add a strong encoder and reranker to topic-filtered RAG, as current practice suggests~\cite{wang2022e5,xiao2023bge,nogueira2019monobert}, therefore lose more, not less, from a single-topic filter.
+
+\paragraph{What TAE-R does not achieve.} TAE-R does not beat unfiltered search. With MiniLM it is equivalent to it on all three datasets; with the strong backbone it is 1.1 and 2.2 points below it on two datasets. Its value is that it keeps the structure of topic filtering, which can pay off when the collection is large enough for filtering to save time, while removing its damage. At the corpus sizes studied here filtering saves no time, so no efficiency claim is made. The oracle shows 2--5 points (MiniLM) and 2--4 points (strong backbone) of headroom that topic filtering could in principle gain, but neither TAE-R nor the post-hoc TAE-R+ signals capture it reliably.
+
+\paragraph{Multi-hop limits of single-query retrieval.} The question-type results show that the hardest questions, 2WikiMultiHopQA bridge comparisons and MuSiQue 3- and 4-hop questions, are almost never fully retrieved by any method with a single dense query, because later hops concern entities the question does not name. The iterative loop of AT-RAG is meant to address this through query rewriting, but with a 7B grader the loop rarely stops early and its rewrites help only partly. The second-hop experiment (TAE-R-H) helped bridge questions but hurt comparison questions; this suggests that the decision to perform a second hop should, like the decision to filter, be made per question.
+
+\paragraph{Limitations.} The findings should be read with the following limitations in mind.
+\begin{enumerate}
+  \item The search pool consists of each dataset's evaluation contexts (21,100--66,609 passages), which is easier than open-domain retrieval over Wikipedia, although identical for every method.
+  \item End-to-end answers use a free 7B model instead of GPT-4o. Its graders rarely accept an answer, so the loop usually runs to the cap; absolute exact-match values are therefore lower than a stronger model would give.
+  \item Exact match is strict and penalises correct answers phrased differently~\cite{kamalloo2023evaluating}; an LLM judge as in the paper was not used, for cost reasons. All systems are scored the same way.
+  \item End-to-end samples of 300--500 questions are too small to establish equivalence within one point between TAE-R and unfiltered search.
+  \item The detailed analyses (routes, oracle gap, types) are most complete for 2WikiMultiHopQA; the TAE-R-H result for 2WikiMultiHopQA is not reported here.
+  \item The probe depth ($m=20$) and the candidate routes (one and three topics) were fixed by design rather than tuned; other values may work better.
+\end{enumerate}

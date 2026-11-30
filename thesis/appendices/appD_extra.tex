@@ -1,0 +1,82 @@
+\chapter{Additional Results}
+\label{app:extra}
+
+\begin{table}[h]
+\centering
+\caption[Gold availability, all methods]{Gold availability (\%) of every method on the three final sets (H2 topics).}
+\label{tab:availability-all}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Method & 2Wiki & HotpotQA & MuSiQue \\
+\midrule
+Strict (original) & 31.50 & 36.22 & 30.21 \\
+Fixed three & 36.29 & 43.42 & 34.89 \\
+TAE V1 & 72.07 & 65.22 & 65.82 \\
+TAE V2 & 82.55 & 81.44 & 81.40 \\
+TAE-R & 96.44 & 94.67 & 92.85 \\
+TAE-R-P1 & 97.01 & 99.34 & 95.76 \\
+Unfiltered, oracle & 100 & 100 & 100 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption[AllGold@5 by question type, all datasets]{$\allgold{5}$ (\%) by question type on the final sets (MiniLM, H2): strict / TAE-R / unfiltered / oracle.}
+\label{tab:types-all}
+\small
+\begin{tabular}{llr}
+\toprule
+Dataset & Type (questions) & Strict / TAE-R / unfiltered / oracle \\
+\midrule
+2Wiki & comparison (2,891) & 14.87 / 44.79 / 45.07 / 54.79 \\
+ & compositional (4,999) & 5.86 / 9.82 / 9.90 / 13.26 \\
+ & inference (1,458) & 8.57 / 13.24 / 13.44 / 17.28 \\
+ & bridge comparison (2,628) & 0.00 / 0.00 / 0.00 / 0.00 \\
+HotpotQA & bridge (5,421) & 13.43 / 29.28 / 29.44 / 34.46 \\
+ & comparison (1,384) & 28.25 / 56.58 / 56.94 / 62.79 \\
+MuSiQue & 2-hop (946) & 10.78 / 18.50 / 18.50 / 21.88 \\
+ & 3-hop (576) & 1.74 / 2.08 / 2.08 / 3.30 \\
+ & 4-hop (295) & 0.00 / 0.00 / 0.00 / 0.34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption[TAE-R routes]{TAE-R routes on the final sets (MiniLM, H2): number of questions and share whose gold passages lie inside the route.}
+\label{tab:routes-all}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Route & 2Wiki & HotpotQA & MuSiQue \\
+\midrule
+S1 (adequate) & 559 (78.89\%) & 79 (87.34\%) & 27 (77.78\%) \\
+S3 (adequate) & 3,038 (89.86\%) & 4,339 (91.86\%) & 894 (86.13\%) \\
+Unfiltered & 8,379 & 2,387 & 896 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption[End-to-end exact match by type]{End-to-end exact match (\%) by question type (MiniLM): original / no filter / TAE-R.}
+\label{tab:e2e-types}
+\small
+\begin{tabular}{llr}
+\toprule
+Dataset & Type (questions) & Original / no filter / TAE-R \\
+\midrule
+2Wiki & bridge comparison (100) & 31.0 / 45.0 / 42.0 \\
+ & comparison (111) & 36.9 / 64.0 / 67.6 \\
+ & compositional (217) & 4.6 / 9.2 / 9.2 \\
+ & inference (72) & 6.9 / 11.1 / 15.3 \\
+HotpotQA & bridge (230) & 24.8 / 33.9 / 32.6 \\
+ & comparison (70) & 44.3 / 41.4 / 42.9 \\
+MuSiQue & 2-hop (148) & 8.8 / 11.5 / 9.5 \\
+ & 3-hop (100) & 7.0 / 10.0 / 10.0 \\
+ & 4-hop (52) & 3.8 / 1.9 / 1.9 \\
+\bottomrule
+\end{tabular}
+\end{table}

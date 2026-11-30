@@ -1,0 +1,48 @@
+\chapter{Reproducibility Record}
+\label{app:repro}
+
+\section*{Order of rules and results}
+
+\Cref{tab:evidence} lists, for each major decision, the repository commit that fixed the rule and the commit that recorded the result (times in UTC). In every case the rule was committed before the result existed. The full history is public in the repository \texttt{BandlaHemanth/AT-RAG}, branch \texttt{thesis/tae-r}.
+
+\begin{table}[h]
+\centering
+\caption[Commit record of rules and results]{Commits fixing each rule and recording its result.}
+\label{tab:evidence}
+\small
+\begin{tabularx}{\textwidth}{Xll}
+\toprule
+Decision & Rule committed & Result committed \\
+\midrule
+Protocol and leakage-safe splits & 10 Nov 15:21, \texttt{3dc16b5} & corpora 10 Nov 15:56, \texttt{549c474} \\
+Topic-model candidates and selection rule & 11 Nov 09:38, \texttt{f9295ff} & H2 selected 11 Nov 10:26, \texttt{b41c780} \\
+TAE-R design & 11 Nov 18:46, \texttt{b34cdee} & validation, Gate 2 11 Nov 19:01, \texttt{f3e6bac} \\
+Final evaluation plan (run once) & 13 Nov 09:43, \texttt{857295b} & final retrieval 13 Nov 10:10, \texttt{fbb9b82} \\
+Replication (amendment v2.0) & 16 Nov 18:45, \texttt{3219163} & results 18 Nov 18:38, \texttt{bdb3079} \\
+Hop-aware TAE-R (amendment v3.0) & 22 Nov 18:23, \texttt{978ac59} & negative result, 22--23 Nov \\
+Strong backbone (amendment v4.0) & 22 Nov 19:05, \texttt{c6f4cb7} & retrieval 28 Nov 13:00, \texttt{00d1470} \\
+Backbone end-to-end & 28 Nov 13:02, \texttt{b458701} & 30 Nov 03:53, \texttt{c9a3a81}; tests \texttt{c59f8a4} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Main scripts}
+
+\begin{tabularx}{\textwidth}{lX}
+\texttt{build\_tae\_r\_splits.py} & leakage-safe question splits \\
+\texttt{build\_tae\_r\_corpora.py} & topic-fitting population and retrieval corpora \\
+\texttt{embed\_full\_2wiki\_corpus.py} & MiniLM embeddings \\
+\texttt{fit\_tae\_r\_topic\_models.py} & UMAP, HDBSCAN and $k$-means candidates; topic assignment \\
+\texttt{tae\_r\_router.py} & TAE-R, baselines, validation and final retrieval, statistics \\
+\texttt{controlled\_at\_rag.py} & controlled end-to-end AT-RAG pipeline \\
+\texttt{smoke\_test\_original\_at\_rag.py} & faithful reproduction driver \\
+\texttt{run\_replication.py} & frozen pipeline for HotpotQA and MuSiQue \\
+\texttt{tae\_r\_hop.py} & hop-aware TAE-R \\
+\texttt{strong\_backbone.py} & strong-backbone selection and final retrieval \\
+\texttt{analyze\_final\_results.py} & descriptive analysis of frozen outputs \\
+\texttt{make\_thesis\_figures.py} & figures of this dissertation \\
+\end{tabularx}
+
+\section*{Backups}
+
+Every split, corpus, embedding matrix, topic model, saved predictor and result file is stored in private Kaggle datasets, and its SHA-256 checksum is recorded in the protocol document. Examples: final retrieval corpus of 2WikiMultiHopQA \texttt{9ec5e936\ldots}, embedding matrix \texttt{19c5b4d6\ldots}, saved H2 predictor \texttt{724c287c\ldots}, strong-backbone results archive \texttt{90b72a12\ldots}, strong-backbone end-to-end archive \texttt{b730caed\ldots}.

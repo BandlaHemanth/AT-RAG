@@ -1,0 +1,22 @@
+\chapter{Prompts and Pipeline Settings}
+\label{app:prompts}
+
+The controlled pipeline reads every prompt from the released AT-RAG source code~\cite{rezaei2024atrag} and uses it unchanged, with the single exception below, applied identically to all three systems. The released prompts cover chain-of-thought generation, answer generation with a structured output format, the hallucination grader, the answer (usefulness) grader and the query rewriter.
+
+\section*{Clarifying sentences added to the grader prompts}
+
+The released grader prompts ask the model for a binary score ``yes'' or ``no'' without stating which value means grounded or useful. With the substitute 7B model, the hallucination grader answered ``no'' in 21 of 22 calls of the faithful run, so every question looped to the iteration cap. One sentence was added to each grader prompt, immediately before the instruction to answer in JSON format. The wording was fixed once, before any controlled run, and never revised:
+
+\begin{description}
+  \item[Hallucination grader:] ``Give `yes' if the answer is supported by the facts, and `no' if it is not.''
+  \item[Answer grader:] ``Give `yes' if the answer resolves the question, and `no' if it does not.''
+\end{description}
+
+\section*{Other controlled settings}
+
+\begin{itemize}
+  \item State is reset for every question; a failed question is recorded as a failure (score 0) and never inherits another question's answer.
+  \item Temperature 0 and seed 42; language-model calls are cached.
+  \item At most five iterations; $k=5$ passages per retrieval; the retrieval grader is not used, as in the released graph.
+  \item The language model is \texttt{qwen2.5:7b-instruct-q8\_0} served by Ollama (digest \texttt{2d9500c948416525}).
+\end{itemize}

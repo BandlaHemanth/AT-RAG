@@ -1,0 +1,26 @@
+\chapter{Conclusions and Future Work}
+\label{ch:conclusions}
+
+\section{Conclusions}
+
+This dissertation examined the topic filter of AT-RAG, a multi-step retrieval-augmented generation system that restricts every retrieval to the passages of the query's single predicted topic. Under a frozen, leakage-safe protocol in which every final test set was used once, and with systems that differ only in the filtering step, the main findings are the following.
+
+\begin{enumerate}
+  \item \textbf{The single-topic filter discards needed evidence for most multi-hop questions.} With a realistic shared pool of passages, it keeps all gold passages searchable for only 31.5\%, 36.2\% and 30.2\% of questions on 2WikiMultiHopQA, HotpotQA and MuSiQue. The loss occurs before ranking and limits every later component.
+  \item \textbf{TAE-R repairs the loss.} A router built from two cheap probes, fifteen features and two logistic-regression adequacy predictors raises gold availability to 96.4\%, 94.7\% and 92.9\%. With the original MiniLM retriever it improves complete-evidence retrieval over the original filter by 9.4, 18.4 and 4.1 points and exact-match accuracy by 12.2 points (2WikiMultiHopQA) and 5.7 points (HotpotQA), and it is equivalent to unfiltered search within one point on all three datasets.
+  \item \textbf{The advantage grows with a stronger retriever.} With an E5 encoder and a BGE reranker applied to every method, TAE-R's advantage over the original grows to 23.2, 42.4 and 8.9 points of complete-evidence retrieval and to 17.6, 12.3 and 5.7 points of exact match, all statistically significant. The better the ranker, the more the original filter costs.
+  \item \textbf{The result is robust.} It holds on three datasets, with a density-based and a $k$-means topic model, and with two retrievers, while all design choices were made on validation data of one dataset only.
+  \item \textbf{Its limits are clear.} TAE-R does not beat unfiltered search, and with the strong backbone it is 1.1 and 2.2 points below it on two datasets; it brings no efficiency gain at these corpus sizes; and neither alternative topic signals (TAE-R+) nor a hop-aware second retrieval (TAE-R-H) gave a significant further improvement.
+\end{enumerate}
+
+In short, topic filtering in multi-hop RAG must be adaptive in its scope: a fixed single-topic filter is harmful, while a router that filters only when it predicts the evidence is still inside keeps the benefits of the structure without its cost.
+
+\section{Future Work}
+
+\begin{enumerate}
+  \item \textbf{Capturing the oracle headroom.} An oracle filter beats unfiltered search by 2 to 5 points, so a good filter exists. Features that recognise when removing distracting passages helps, for example from the reranker's scores or from the language model's first reasoning step, could capture part of it.
+  \item \textbf{Routing calibrated to the ranker.} With a strong ranker the small residual cost of TAE-R's filtered routes becomes visible. Thresholds or labels that depend on the ranker, or routing that keeps more topics when the ranker is strong, should remove it.
+  \item \textbf{Selective second hops.} A second retrieval helped bridge questions and hurt comparison questions. A router that decides per question whether to perform a second hop, in the same way TAE-R decides whether to filter, is a natural extension.
+  \item \textbf{Larger collections.} At tens of thousands of passages a full scan costs a few milliseconds. In open-domain retrieval over millions of passages, filtering may save real time, and the trade-off between TAE-R's accuracy and cost should be measured there.
+  \item \textbf{Stronger language models and judges.} Repeating the end-to-end comparison with a stronger free model, whose graders stop the loop when an answer is good, and adding an LLM judge alongside exact match would bring the evaluation closer to that of the original paper.
+\end{enumerate}
