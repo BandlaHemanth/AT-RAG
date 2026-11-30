@@ -1067,6 +1067,17 @@ cancelled before start) and v2 (stopped after 33 s: router file not attached) co
 | | TAE-R | **14.00%** | **24.33%** | 14.33% | 9 | |
 
 TAE-R minus original, EM: +17.6 pt (2Wiki), +12.3 pt (HotpotQA), +5.7 pt (MuSiQue); with MiniLM the gains were +12.2,
-+5.7 and +1.0. TAE-R minus no filter, EM: +0.2, 0.0, +0.7. Paired bootstrap and exact McNemar tests on the
-per-question records (section 7 settings) are to be added from the archive; until then no significance is claimed
-for these end-to-end differences.
++5.7 and +1.0. TAE-R minus no filter, EM: +0.2, 0.0, +0.7. Paired tests on the per-question records of the archive (`records.jsonl`; bootstrap 10,000 resamples,
+seed 42; exact McNemar), computed 30 November 2026 with `scripts/tae_r_router.py` `paired_bootstrap` / `mcnemar`:
+
+| Dataset | TAE-R vs original, EM (95% CI) | gained / lost | p | TAE-R vs no filter, EM (95% CI) | gained / lost | p |
+|---|---|---|---:|---|---|---:|
+| 2Wiki (500) | +17.6 [+13.4, +22.0] | 112 / 24 | 8.7e-15 | +0.2 [−1.8, +2.2] | 14 / 13 | 1.00 |
+| HotpotQA (300) | +12.3 [+7.0, +18.0] | 58 / 21 | 3.8e-05 | 0.0 [−3.3, +3.3] | 13 / 13 | 1.00 |
+| MuSiQue (300) | +5.7 [+2.3, +9.0] | 22 / 5 | 0.0015 | +0.7 [−2.0, +3.3] | 9 / 7 | 0.80 |
+
+First-retrieval AllGold@5, TAE-R vs original: +22.0 [+18.2, +26.0] (p = 1.6e-27), +42.3 [+36.3, +48.3]
+(p = 4.5e-33), +7.3 [+4.0, +11.0] (p = 5.9e-05); vs no filter: −0.8 [−2.0, +0.2] (p = 0.29), −2.7 [−4.7, −0.7]
+(p = 0.021), +0.3 [−1.0, +1.7] (p = 1.00). TAE-R's exact-match gain over the original is significant on all three
+datasets (with MiniLM it was significant on 2Wiki and HotpotQA only). Against no filter there is no significant
+exact-match difference on any dataset; the samples are too small to establish equivalence within ±1 point.
