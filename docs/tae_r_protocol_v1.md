@@ -1044,3 +1044,29 @@ H8 (TAE-R equivalent to unfiltered within ±1 point): **confirmed on MuSiQue onl
 and HotpotQA (−2.23)**. With a stronger ranker, the paragraphs that TAE-R's routed topics exclude are found more
 often by unfiltered search, so the residual cost of routing becomes visible (2Wiki 34 helps / 167 hurts). TAE-R-P1
 remains within the margin on HotpotQA. Reported as is; no setting was changed after the final results.
+
+### End-to-end QA with the strong backbone (run once; Kaggle notebook `TAE-R-e2e-backbone`, version "e2e backbone v3", 29-30 November 2026)
+
+Code at commit `b458701`; GPU T4 x2; qwen2.5:7b-instruct-q8_0 (digest 2d9500c94841), settings of section 13;
+backbone `intfloat/e5-base-v2|BAAI/bge-reranker-base|R=20` (selection file SHA-256 `f001d050...dd5261`); routing,
+topic labels and saved predictors unchanged (2Wiki router SHA-256 `724c287c...7cfcf3`). Versions v1 (stuck in the queue,
+cancelled before start) and v2 (stopped after 33 s: router file not attached) computed nothing. Every run completed
+(2Wiki 1,500, HotpotQA 900, MuSiQue 900). Archive `e2e_backbone_results.tgz`, SHA-256
+`b730caed6e1d7081a3423396562a38bd3e6308b1f5c1381f3e5ea14cf6dc270b`.
+
+| Dataset (questions) | System | EM | F1 | First-retrieval AllGold@5 | Errors | MiniLM EM (sections 19/23) |
+|---|---|---:|---:|---:|---:|---:|
+| 2Wiki (500, e2e_500) | Original AT-RAG | 23.2% | 30.6% | 12.8% | 9 | 17.4% |
+| | No filter | 40.6% | 47.5% | 35.6% | 11 | 28.8% |
+| | TAE-R | **40.8%** | **48.9%** | 34.8% | 14 | 29.6% |
+| HotpotQA (300, e2e_300) | Original AT-RAG | 31.67% | 43.07% | 31.33% | 8 | see 23 |
+| | No filter | 44.00% | 55.07% | 76.33% | 10 | |
+| | TAE-R | **44.00%** | **55.71%** | 73.67% | 8 | |
+| MuSiQue (300, e2e_300) | Original AT-RAG | 8.33% | 16.99% | 7.00% | 5 | see 23 |
+| | No filter | 13.33% | 23.80% | 14.00% | 6 | |
+| | TAE-R | **14.00%** | **24.33%** | 14.33% | 9 | |
+
+TAE-R minus original, EM: +17.6 pt (2Wiki), +12.3 pt (HotpotQA), +5.7 pt (MuSiQue); with MiniLM the gains were +12.2,
++5.7 and +1.0. TAE-R minus no filter, EM: +0.2, 0.0, +0.7. Paired bootstrap and exact McNemar tests on the
+per-question records (section 7 settings) are to be added from the archive; until then no significance is claimed
+for these end-to-end differences.
