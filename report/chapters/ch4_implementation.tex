@@ -1,0 +1,79 @@
+\chapter{Implementation}
+\label{ch:impl}
+
+This chapter describes how the system was built and run. All the work was done with free resources: Kaggle notebooks with NVIDIA Tesla T4 GPUs, a personal laptop, openly released models and open-source Python libraries. No paid API was used.
+
+\section{Environment and Tools}
+
+The code is written in Python. Embeddings were computed with sentence-transformers 5.7.0 on PyTorch 2.11.0, topic models were fitted with umap-learn 0.5.12 and hdbscan 0.8.44, and the logistic regressions were trained with scikit-learn. The language model was served locally with Ollama on two T4 GPUs. Long jobs were run as committed Kaggle notebook versions, which run on Kaggle's servers without an open browser and keep a log; intermediate files were stored as private Kaggle datasets. The complete code is kept in the public GitHub repository \texttt{BandlaHemanth/AT-RAG} on the branch \texttt{thesis/tae-r}. Table~\ref{tab:settings} lists the main models and settings.
+
+\begin{table}[t]
+\centering
+\caption{Models and fixed settings}
+\label{tab:settings}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X}
+\toprule
+Component & Setting \\
+\midrule
+Encoder & \texttt{all-MiniLM-L6-v2}, 384 dimensions, maximum length 256, normalised vectors \\
+Topic model (main) & UMAP (cosine, 15 neighbours, 5 dimensions, seed 42) + HDBSCAN (minimum cluster size 100, minimum samples 10); 315 topics \\
+Topic model (second) & spherical $k$-means, 300 clusters, seed 42 \\
+Search & exact cosine search; $k=5$ \\
+TAE-R & 15 features; scan depth 20; two logistic regressions ($C=1$); $t_1=0.75$, $t_3=0.80$ \\
+Stronger retriever & \texttt{intfloat/e5-base-v2} encoder + \texttt{BAAI/bge-reranker-base} on the top 20 \\
+Language model & \texttt{qwen2.5:7b-instruct} (8-bit) through Ollama; temperature 0; seed 42 \\
+AT-RAG loop & released prompts; at most 5 rounds; 5 passages per search \\
+Statistics & paired bootstrap (10,000 resamples, seed 42); exact McNemar test; margin $\pm1$ point \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Code Organisation}
+
+The project adds a set of scripts to the released AT-RAG code; the most important ones are listed in Table~\ref{tab:code}. Each script reads its inputs from files and writes its outputs to files, and the main scripts record SHA-256 checksums of the files they read and write, so that a later step can confirm that it is using the correct version of its input.
+
+\begin{table}[t]
+\centering
+\caption{Main scripts written in this project}
+\label{tab:code}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}X}
+\toprule
+Script & Purpose \\
+\midrule
+\texttt{build\_tae\_r\_splits.py} & hash-based question splits \\
+\texttt{build\_tae\_r\_corpora.py} & topic-fitting passages and search pools \\
+\texttt{fit\_tae\_r\_topic\_models.py} & fit the five candidate topic models \\
+\texttt{evaluate\_tae\_r\_topic\_}\\\texttt{candidates.py} & topic-model selection and Gate~1 \\
+\texttt{tae\_r\_router.py} & probe features, predictors, thresholds and routing \\
+\texttt{analyze\_final\_results.py} & metrics, paired bootstrap and McNemar tests \\
+\texttt{controlled\_at\_rag.py} & AT-RAG loop with a replaceable filter \\
+\texttt{run\_replication.py} & full pipeline for HotpotQA and MuSiQue \\
+\texttt{strong\_backbone.py} & E5 encoder and BGE reranker inside each route \\
+\texttt{measure\_retrieval\_latency.py} & single-thread timing of each method \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Data Preparation, Topic Models and Router}
+
+The splits were produced by sorting questions on a SHA-256 hash of their identifier with a fixed seed, which makes them independent of file order and of the gold labels. The search pools were built by collecting the unique passages of the relevant questions. All passages and questions were embedded once on a T4 GPU with deterministic settings, and the vectors were saved and reused by every later step. The five candidate topic models were fitted on the 300,579 topic-fitting passages. Passages of the search pools and the questions received their topics through the same operations that BERTopic uses for new documents: the fitted UMAP transform followed by HDBSCAN's approximate prediction, or the nearest centre for $k$-means.
+
+The router module computes the fifteen features for a batch of questions. Probe~1 is a single matrix product between the question vectors and the 316 topic centres. Probe~2 is a matrix product with the whole pool, followed by selection of the top 20 passages and a weighted count of their topic labels. The two logistic regressions are trained on the router-training questions, the thresholds are chosen with five-fold cross-validation, and the trained models are saved to a file together with their checksum. At test time the saved models are loaded without any retraining.
+
+\section{Controlled AT-RAG Pipeline}
+
+To compare the filters inside the full system, the AT-RAG loop was re-implemented in one script, \texttt{controlled\_at\_rag.py}. It contains the same steps as the released code: topic assignment, retrieval of five passages, a reasoning step whose notes are carried to later rounds, answer generation, the two graders, query rewriting, and at most five rounds. The prompts are read directly from the released source code. The filter is a parameter, so the original filter, unfiltered search and TAE-R run in exactly the same loop.
+
+Running the released code with the free model revealed one practical problem. The grader prompts ask for ``yes'' or ``no'' without saying which answer means that the output is acceptable. With the 7B model, the hallucination grader answered ``no'' in 21 of 22 calls, so almost every question ran until the round limit. One clarifying sentence was therefore added to each grader prompt. The change was made once, before the comparison, and is the same for all three systems. The pipeline also uses temperature 0 and a fixed seed, resets its state for each question, records a failed question as wrong rather than reusing an earlier answer, and caches every language-model call so that an interrupted run can continue without changing results.
+
+A short test on 20 set-aside questions was used to choose the language model. A 14B model needed about 110 seconds per question, far above the planned limit of 30 seconds, so the 7B model was used for all runs.
+
+\section{Faithful Reproduction}
+
+As a separate check, the released \texttt{AT\_RAG.py} was run without any code changes on the 500 released test questions, using the authors' own topic model and store. The only change was the language model, since GPT-4o is a paid service; the free Qwen2.5-7B model was served under the name that the code expects. This run confirmed that the original system works end to end with a free model.
+
+\section{Stronger Retriever}
+
+To test whether the results depend on the small MiniLM encoder, the ranking step was made replaceable. The topic labels and every routing decision were kept exactly as before, and only the scoring of passages inside each allowed set was changed: a stronger encoder scores the passages, and optionally a cross-encoder re-scores the top $R$. Ten combinations of two encoders (BGE-base, E5-base) and two rerankers (MiniLM-L12, BGE-reranker-base) with $R=20$ or $50$ were compared on the 2WikiMultiHopQA validation set, using unfiltered search so that the choice would not favour any filter. The best combination, E5-base with the BGE reranker on the top 20 (38.29\% AllGold@5), was then used for all methods and all datasets, and also inside the AT-RAG loop.

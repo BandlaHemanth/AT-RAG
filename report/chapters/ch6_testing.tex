@@ -1,0 +1,72 @@
+\chapter{Testing and Validation}
+\label{ch:testing}
+
+A result is only useful if it can be trusted. This chapter describes how the software was tested and how the experimental results were protected against common mistakes such as data leakage, repeated use of test data and selective reporting.
+
+\section{Software Testing}
+
+The project code has 25 test files with about 300 unit tests, written with \texttt{pytest}. Most tests run on small synthetic datasets, so they finish in under a minute and can be repeated after every change. Table~\ref{tab:tests} lists the main kinds of checks.
+
+\begin{table}[t]
+\centering
+\caption{Main software tests}
+\label{tab:tests}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X}
+\toprule
+Module & What the tests check \\
+\midrule
+Question splits & splits are disjoint and complete; answer-test subsets lie inside the final set; topic-fitting passages exclude every held-out text; the result does not depend on file order \\
+Passage collections & the two collections are disjoint; every gold passage of a question is inside its search pool; a changed input file is refused \\
+Router & topic weights and entropy are computed correctly; the Gate~2 rules; a saved router reproduces its validation routes exactly; results are deterministic \\
+AT-RAG loop & all released prompts are extracted unchanged; the grader clarification is inserted exactly once; a grader that always says ``no'' runs to the round limit; a parsing failure is recorded as a failure; the cache works \\
+Stronger retriever & ranking never returns a passage outside the allowed set; the reranker scores each pair once \\
+Analysis & metrics, routes and per-type results on a small dataset; the complete analysis writes all tables and figures \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Some tests compare the fast implementation with a slow brute-force version on random data, for example the retrieval outcome of each method. The replication driver, the router and the retriever module also have end-to-end tests that run the whole step on a tiny dataset.
+
+\section{Checks Against Data Leakage}
+
+Three measures keep the test data separate from everything that was fitted or chosen.
+\begin{enumerate}
+  \item The topic models are fitted only on passages from training questions that are used nowhere else. Passages that appear in any validation or test question are removed, and so are passages with the same title, because these are often near copies.
+  \item The passages of the search pools receive their topic labels from the already-fitted model. The model never sees them during fitting.
+  \item The TAE-R predictors and thresholds are trained on router-training questions only. The validation set is used for design choices and gates, and the test sets are used for nothing except the final runs.
+\end{enumerate}
+An audit of the dataset files at the start of the project also found that the released subsampled test files come from the development file and contain some altered passage text. These files were therefore set aside, and the final questions were read directly from the development file.
+
+\section{Pre-Registration, Gates and Statistical Tests}
+
+Before each experiment, its rules (hypotheses, metrics, decision thresholds and the exact run order) were added to a protocol document and committed to the GitHub repository. Git records the time of every commit, so the history shows that each rule existed before the result it governed. Each final test set was run only once, after all choices were frozen. Two runs stopped before producing any result, one because an input file was missing; they were restarted from the beginning and were never resumed after results had been seen.
+
+Both decision gates were passed on the validation set before the final runs: 63.5\% of questions have evidence in two or more topics (Gate~1 required at least 20\%), and TAE-R was equivalent to unfiltered search with a difference of $-0.11$ points (Gate~2). Every comparison in Chapter~\ref{ch:results} is paired and is reported with a bootstrap confidence interval and an exact McNemar test. The equivalence margin of one point was fixed before any result was seen. Results that did not support a hypothesis, such as the small loss against unfiltered search with the stronger retriever and the two extensions without significant gains, are reported in the same way as the positive results.
+
+\section{Data Integrity}
+
+Every important file (splits, passage collections, embedding matrices, topic models, saved predictors and result files) was stored in private Kaggle datasets together with its SHA-256 checksum, which is also written in the protocol. Before a run, the main scripts verify the checksums of their inputs, and they refuse to continue if an input has changed. In one end-to-end run a required router file was missing from the inputs; the run stopped before producing any result, the file was added together with a checksum check, and the run was started again from the beginning. The final result archives of the stronger-retriever experiments are also stored in the repository with their checksums.
+
+\section{Speed of Retrieval}
+\label{sec:latency}
+
+The retrieval time of each method was measured on a single CPU thread over 1,000 validation questions, after 20 warm-up questions (Table~\ref{tab:latency}). About 19 ms of each total is the question embedding, which is the same for every method.
+
+\begin{table}[t]
+\centering
+\caption{Retrieval time per question in milliseconds (one CPU thread)}
+\label{tab:latency}
+\small
+\begin{tabular}{lrr}
+\toprule
+Method & Total & Without question embedding \\
+\midrule
+Unfiltered & 27.16 & 7.93 \\
+Original (strict) & 28.59 & 9.35 \\
+TAE-R & 35.14 & 15.90 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+TAE-R adds about 8 ms per question compared with unfiltered search and 6.5 ms compared with the original filter. This is negligible next to the 16 to 24 seconds that the language model needs for each question in the AT-RAG loop. At the same time, a full exact scan of these collections takes less than 8 ms, so topic filtering does not save any time at this scale, and no speed advantage is claimed for TAE-R.

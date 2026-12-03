@@ -1,0 +1,26 @@
+\chapter{Conclusion and Future Scope}
+\label{ch:conclusion}
+
+\section{Conclusion}
+
+This project examined the single-topic filter of AT-RAG under a leakage-safe protocol, with each test set used once and systems that differ only in the filter. The main conclusions are:
+
+\begin{enumerate}
+  \item The single-topic filter removes needed evidence for most multi-hop questions. It keeps the complete evidence searchable for only 31.5\%, 36.2\% and 30.2\% of questions on the three datasets, and this loss limits every later step.
+  \item TAE-R keeps the evidence searchable for 92.9\% to 96.4\% of questions. With MiniLM it improves complete-evidence retrieval by 9.4, 18.4 and 4.1 points and exact match by 12.2 and 5.7 points (2WikiMultiHopQA, HotpotQA), staying within one point of unfiltered search.
+  \item With a stronger retriever (E5 + BGE reranker) the gains grow to 23.2, 42.4 and 8.9 points in retrieval and 17.6, 12.3 and 5.7 points in exact match, all significant.
+  \item The findings hold on three datasets, two types of topic model and two retrievers.
+  \item TAE-R does not beat unfiltered search, gives no speed benefit at this scale, and two extensions gave no significant gain.
+\end{enumerate}
+
+In short, a topic filter for multi-hop questions should decide per question how much of the collection to search, instead of always keeping a single topic.
+
+\section{Future Scope}
+
+\begin{enumerate}
+  \item \textbf{Larger collections.} On collections with millions of passages filtering could save real time; TAE-R should be tested there.
+  \item \textbf{Using the oracle headroom.} A perfect topic filter beats unfiltered search by 2 to 5 points. Features from the reranker scores or from the first reasoning step of the language model may capture part of this gain.
+  \item \textbf{Retriever-aware routing.} With a strong reranker, thresholds chosen for each retriever, or keeping more topics, could remove the small cost of TAE-R's filtered routes.
+  \item \textbf{Selective second search.} A second search helped bridge questions but hurt comparison questions; a router could decide per question whether to search again.
+  \item \textbf{Stronger models and measures.} A stronger free LLM and an LLM-based judge would bring the evaluation closer to the paper.
+\end{enumerate}

@@ -1,0 +1,166 @@
+% =====================================================================
+%  M.Tech Project Report, IIIT Kota (format: Annexure-II)
+%  A4, Times 12 pt, 1.5 spacing, margins 38 mm left / 25 mm others.
+%  Overleaf: upload the zip, Compiler = pdfLaTeX, Main document = main.tex.
+% =====================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[a4paper,left=38mm,right=25mm,top=25mm,bottom=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\emergencystretch}{2em}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
+\usepackage{float}
+\usepackage{pdfpages}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]{\normalfont\bfseries\centering}{\large CHAPTER \thechapter}{6pt}{\Large}
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{2pt}
+
+\usepackage{tocloft}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\contentsname}{TABLE OF CONTENTS}
+\renewcommand{\listtablename}{LIST OF TABLES}
+\renewcommand{\listfigurename}{LIST OF FIGURES}
+\renewcommand{\bibname}{REFERENCES}
+\setcounter{tocdepth}{1}
+% centred, normal-size titles for the contents lists (same look as other headings)
+\renewcommand{\cfttoctitlefont}{\hfill\Large\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill\null}
+\renewcommand{\cftloftitlefont}{\hfill\Large\bfseries}
+\renewcommand{\cftafterloftitle}{\hfill\null}
+\renewcommand{\cftlottitlefont}{\hfill\Large\bfseries}
+\renewcommand{\cftafterlottitle}{\hfill\null}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftbeforeloftitleskip}{0pt}
+\setlength{\cftbeforelottitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{14pt}
+\setlength{\cftafterloftitleskip}{14pt}
+\setlength{\cftafterlottitleskip}{14pt}
+
+\setlength{\cftbeforechapskip}{3pt}
+\renewcommand{\cftchapfont}{\small\bfseries}
+\renewcommand{\cftchappagefont}{\small\bfseries}
+\renewcommand{\cftsecfont}{\small}
+\renewcommand{\cftsecpagefont}{\small}
+\renewcommand{\cftfigfont}{\small}
+\renewcommand{\cftfigpagefont}{\small}
+\renewcommand{\cfttabfont}{\small}
+\renewcommand{\cfttabpagefont}{\small}
+\pagestyle{plain}
+
+\usepackage[numbers,square,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\setlist{itemsep=1pt,topsep=3pt,parsep=0pt}
+\setlength{\parskip}{3pt}
+\setlength{\tabcolsep}{5pt}
+\setlength{\textfloatsep}{12pt}
+\setlength{\floatsep}{10pt}
+
+% ---------------- details used on the title pages ----------------
+\newcommand{\reporttitle}{TAE-R: Adaptive Multi-Topic Adequacy Evaluation for Topic-Filtered Retrieval-Augmented Generation}
+\newcommand{\authorname}{Bandla Hemanth}
+\newcommand{\regno}{2025KPAD1010}
+\newcommand{\programme}{Master of Technology in Computer Science and Engineering (Specialization in AI and Data Science)}
+\newcommand{\department}{Department of Computer Science and Engineering}
+\newcommand{\institute}{Indian Institute of Information Technology Kota}
+\newcommand{\place}{Kota, Rajasthan}
+\newcommand{\supervisor}{Dr. Ajay Nehra}
+\newcommand{\coordinator}{Project Coordinator}
+\newcommand{\submissionmonth}{December 2026}
+
+\begin{document}
+
+% ======================= preliminary pages =======================
+\pagenumbering{roman}
+\input{frontmatter/outer_title}
+\input{frontmatter/inner_title}
+\input{frontmatter/certificate}
+\input{frontmatter/declaration}
+\input{frontmatter/acknowledgement}
+\input{frontmatter/abstract}
+
+\begingroup
+\singlespacing
+\setlength{\parskip}{0pt}
+\tableofcontents
+\endgroup
+\clearpage
+
+% list of figures and list of tables on one page
+\addcontentsline{toc}{chapter}{LIST OF FIGURES AND TABLES}
+\begingroup
+\singlespacing
+\setlength{\parskip}{0pt}
+\listoffigures
+\let\clearpage\relax
+\vspace{14pt}
+\listoftables
+\endgroup
+\clearpage
+\input{frontmatter/abbreviations}
+
+% =========================== chapters ============================
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/ch1_introduction}
+\input{chapters/ch2_literature}
+\input{chapters/ch3_methodology}
+\input{chapters/ch4_implementation}
+\input{chapters/ch5_results}
+\input{chapters/ch6_testing}
+\input{chapters/ch7_conclusion}
+
+% ========================== references ===========================
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{REFERENCES}
+\begingroup
+\singlespacing
+\setlength{\parskip}{0pt}
+\small
+\setlength{\bibsep}{2pt}
+\bibliographystyle{ieeetr}
+\bibliography{references}
+\endgroup
+
+% ======================= plagiarism report =======================
+% Save the checker's report as plagiarism_report.pdf next to main.tex;
+% it is then inserted here automatically.
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{PLAGIARISM REPORT}
+\IfFileExists{plagiarism_report.pdf}{%
+  \includepdf[pages=-,pagecommand={\thispagestyle{plain}}]{plagiarism_report.pdf}%
+}{%
+  \chapter*{PLAGIARISM REPORT}
+  \vspace{2cm}
+  \begin{center}
+  \fbox{\parbox[c][8cm][c]{0.85\textwidth}{\centering
+  Similarity report to be attached here\\[6pt]
+  (save it as \texttt{plagiarism\_report.pdf} in the project folder)}}
+  \end{center}
+}
+
+\input{frontmatter/biodata}
+
+\end{document}

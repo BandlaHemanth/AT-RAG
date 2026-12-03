@@ -1,0 +1,43 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Background}
+
+Large language models (LLMs) are less reliable when an answer depends on a fact that is rare, recent or spread over several documents; in such cases they often produce a fluent but wrong answer. Retrieval-augmented generation (RAG) reduces this problem by first searching a collection of passages and then giving the passages that were found to the model together with the question~\cite{lewis2020rag,gao2023ragsurvey}. The quality of the final answer therefore depends heavily on whether the search step finds the right passages.
+
+Multi-hop questions are a difficult case for RAG. Consider the question ``Who is the father of the director of film X?''. To answer it, a system has to find the passage about film X, read the director's name there, and then find a second passage about the director. The two passages are about different entities and may share very few words. Several benchmarks were created to test this kind of reasoning, including HotpotQA~\cite{yang2018hotpotqa}, 2WikiMultiHopQA~\cite{ho2020twowiki} and MuSiQue~\cite{trivedi2022musique}.
+
+AT-RAG~\cite{rezaei2024atrag} is a multi-step RAG system designed for such questions. Every passage in its collection is labelled with a topic by a BERTopic model~\cite{grootendorst2022bertopic}. When a query arrives, it also receives a topic, and the search is limited to the passages that have the same topic. The system then runs a loop of reasoning, answering, answer checking and query rewriting. The authors report better answer quality than one-step RAG and Adaptive-RAG~\cite{jeong2024adaptiverag}.
+
+\section{Motivation}
+
+Limiting the search to one topic makes the search space smaller, which is the reason for using it. For a multi-hop question, however, the passages that are needed describe different entities, such as a film and a person. A topic model can easily put these two passages into different topics. When that happens, the filter removes one of them before any ranking is done. No ranking model, prompt or language model used later in the pipeline can recover a passage that was never searched.
+
+The AT-RAG paper does not report how often this happens. Its evaluation scores the final answers with a GPT-4o judge, so the effect of the filter cannot be separated from the effect of the other parts of the system. In this project the effect was measured directly. On the 2WikiMultiHopQA test questions, the single-topic filter keeps all the needed passages searchable for only 31.5\% of the questions. For about two out of every three questions, some required evidence is lost at the very first step. This observation is the starting point of the work described in this report.
+
+\section{Problem Statement}
+\label{sec:problem}
+
+Given a multi-hop question and a passage collection that is divided into topics, decide \emph{before searching} how many topics the search should cover (one topic, a few topics or the whole collection) so that the passages needed to answer the question are not removed. The decision rule should satisfy three conditions:
+\begin{enumerate}
+  \item it should be much better than the original single-topic filter of AT-RAG;
+  \item it should not be worse than searching without any filter by more than a small margin (one percentage point) fixed before the experiments; and
+  \item it should be cheap enough to run for every query in an iterative pipeline.
+\end{enumerate}
+The evaluation must also be fair and free of data leakage. The compared systems should differ only in the filtering step, no model or threshold should be tuned on test questions, and all experiments should be possible with free computing resources.
+
+\section{Objectives}
+\label{sec:objectives}
+
+The objectives of the project are:
+\begin{enumerate}
+  \item To reproduce the released AT-RAG system and measure how much evidence its single-topic filter removes before ranking.
+  \item To design TAE-R (Topic Adequacy Evaluation Router), which predicts whether one topic or three topics are enough for a question and otherwise searches the whole collection.
+  \item To compare TAE-R with the original filter, with unfiltered search and with an oracle filter under a leakage-safe protocol, using each test set only once.
+  \item To check whether the results hold on two more datasets, with a second topic model and with a stronger retriever.
+  \item To measure the effect of the filter on the accuracy of the final answers produced by the full AT-RAG loop.
+\end{enumerate}
+
+\section{Organisation of the Report}
+
+Chapter~\ref{ch:literature} reviews related work and describes AT-RAG. Chapter~\ref{ch:method} presents the proposed method and the design of the system and of the experiments. Chapter~\ref{ch:impl} describes the implementation. Chapter~\ref{ch:results} reports and discusses the results. Chapter~\ref{ch:testing} explains how the system and the results were tested and validated. Chapter~\ref{ch:conclusion} concludes the report and outlines future work.

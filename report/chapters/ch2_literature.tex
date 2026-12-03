@@ -1,0 +1,98 @@
+\chapter{Literature Review}
+\label{ch:literature}
+
+This chapter reviews the work on which the project builds. It covers retrieval-augmented generation, multi-hop question answering, adaptive retrieval, the AT-RAG system itself, topic modelling, and two areas of information retrieval research that gave the main ideas for the proposed router.
+
+\section{Retrieval-Augmented Generation and Dense Retrieval}
+
+Lewis et al.~\cite{lewis2020rag} proposed RAG as a combination of a text generator with a retriever that reads from an external collection of passages. Since then, RAG has become the usual way to connect language models with documents, and many variants exist that differ in what is retrieved, when it is retrieved and how it is used~\cite{gao2023ragsurvey}.
+
+Most RAG systems use a dense retriever. Dense Passage Retrieval~\cite{karpukhin2020dpr} encodes the question and each passage into vectors with separate encoders and ranks passages by the similarity of these vectors; it clearly outperformed keyword search on open-domain question answering. Sentence-BERT~\cite{reimers2019sbert} made sentence vectors easy to compute, and small distilled models such as MiniLM~\cite{wang2020minilm} made them fast. The \texttt{all-MiniLM-L6-v2} encoder used by AT-RAG belongs to this group. Newer encoders trained on large amounts of paired text, such as E5~\cite{wang2022e5} and BGE~\cite{xiao2023bge}, give much better retrieval at a moderate cost. A second stage is often added in which a cross-encoder reads the question and a candidate passage together and gives a more accurate score; Nogueira and Cho~\cite{nogueira2019monobert} showed that such a reranker improves passage ranking considerably.
+
+\section{Multi-Hop Question Answering and Iterative RAG}
+
+HotpotQA~\cite{yang2018hotpotqa} contains two kinds of multi-hop questions: \emph{bridge} questions, where the first passage leads to the entity described in the second, and \emph{comparison} questions about two named entities. 2WikiMultiHopQA~\cite{ho2020twowiki} was built from Wikipedia and Wikidata and adds compositional, inference and bridge-comparison questions. MuSiQue~\cite{trivedi2022musique} combines two to four single-hop questions and removes questions that can be answered by shortcuts, which makes it the hardest of the three.
+
+A single search with the question as the query often misses the later hops, because the passage needed for a later hop is about an entity that the question does not mention. Iterative methods address this by alternating retrieval and reasoning. Chain-of-thought prompting~\cite{wei2022cot} makes a model write out intermediate reasoning steps. IRCoT~\cite{trivedi2023ircot} uses each reasoning step as a new search query and improves results on all three benchmarks used here. Self-ask~\cite{press2023selfask} breaks a question into sub-questions, and FLARE~\cite{jiang2023flare} searches again whenever the model is unsure about what it is going to write next.
+
+\section{Adaptive Retrieval}
+
+Adaptive methods change the retrieval strategy from one query to another. Self-RAG~\cite{asai2024selfrag} trains a model to decide when retrieval is needed and to judge its own output. Adaptive-RAG~\cite{jeong2024adaptiverag} trains a small classifier that estimates how complex a question is and then chooses between answering without retrieval, retrieving once, or retrieving in several steps. These methods adapt \emph{how many times} the system searches. They do not adapt \emph{how much of the collection} each search covers, which is the question studied in this project.
+
+\section{AT-RAG}
+\label{sec:atrag}
+
+AT-RAG~\cite{rezaei2024atrag} adds topic filtering to an iterative RAG loop. Its pipeline is shown in Figure~\ref{fig:atrag}. The description below follows the paper (Section~3 and Algorithm~1) and was checked against the code released by the authors.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 6mm,
+  box/.style={draw, align=center, font=\small, minimum height=10mm, text width=2.5cm},
+  key/.style={box, fill=gray!25, very thick},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (q) {Query};
+\node[key, right=of q] (t) {BERTopic assigns\\one topic};
+\node[key, right=of t] (r) {Search only that\\topic (top 5)};
+\node[box, right=of r] (c) {Reasoning step\\(kept across rounds)};
+\node[box, below=9mm of c] (a) {LLM writes\\an answer};
+\node[box, left=of a] (g) {Graders: grounded?\\useful?};
+\node[box, left=of g] (w) {Rewrite\\the query};
+\node[box, below=7mm of g, text width=3.2cm] (out) {Final answer};
+\draw[arr] (q) -- (t); \draw[arr] (t) -- (r); \draw[arr] (r) -- (c); \draw[arr] (c) -- (a);
+\draw[arr] (a) -- (g);
+\draw[arr] (g) -- node[above, font=\scriptsize]{no} (w);
+\draw[arr] (w) -| (q);
+\draw[arr] (g) -- node[right, font=\scriptsize]{yes, or after 5 rounds} (out);
+\end{tikzpicture}
+\caption[Pipeline of AT-RAG]{Pipeline of AT-RAG, redrawn from the description in~\cite{rezaei2024atrag}. The shaded steps form the single-topic filter studied in this project.}
+\label{fig:atrag}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Topic assignment.} A BERTopic model is fitted for each dataset. Each passage gets a topic label when it is stored. At query time the current query is given a topic, and the search returns the five most similar passages that carry the same label. A query that the topic model treats as an outlier (topic $-1$) is searched only among the outlier passages.
+  \item \textbf{Reasoning memory.} After each search, a chain-of-thought step writes a short reasoning note. These notes are collected over the rounds and given to the model when it writes the answer. The retrieved passages are not collected; each round uses only the five passages from its own search.
+  \item \textbf{Grading and rewriting.} One grader checks whether the answer is supported by the passages and another checks whether it answers the question. If a check fails, the query is rewritten and the loop runs again with a new topic assignment, for at most five rounds.
+\end{itemize}
+
+The paper evaluates 500 questions per dataset and scores the answers from 0 to 10 with a GPT-4o judge. In the released code, all passages of the evaluated questions are placed in one shared store per dataset (about 5,000 passages for 2WikiMultiHopQA), and the topic model is fitted on the same file. In their discussion of limitations, the authors note that the method depends on assigning the correct topic at the start and that an incorrect or very broad topic can lower retrieval precision; they suggest adaptive topic assignment as future work. TAE-R is an attempt in that direction.
+
+\section{Topic Modelling and Cluster-Based Search}
+
+BERTopic~\cite{grootendorst2022bertopic} forms topics by clustering document vectors. The vectors are first reduced with UMAP~\cite{mcinnes2018umap} and then clustered with HDBSCAN~\cite{campello2013hdbscan,mcinnes2017hdbscan}. HDBSCAN finds dense regions of points without needing the number of clusters in advance, and it marks points in sparse regions as outliers. For a new point it can also return a membership strength between 0 and 1. A simpler alternative for normalised vectors is spherical $k$-means~\cite{dhillon2001spherical}, which puts every point into the cluster with the most similar centre and has no outlier group.
+
+Searching only one cluster relies on the cluster hypothesis~\cite{vanrijsbergen1979ir}: documents that are similar to each other tend to be relevant to the same queries. Multi-hop questions break this assumption. The passages they need are linked through the question, not because they resemble each other.
+
+Recent RAG systems also restrict the search space in this way. Multi-Meta-RAG~\cite{poliakov2024multimeta} uses an LLM to extract metadata, such as the news source, from the question and filters the database with it. MODE~\cite{anand2025mode} groups documents into topical clusters and sends each query to the cluster with the closest centre. Neither of them checks whether the restricted set still contains all the evidence a question needs.
+
+\section{Query Performance Prediction and Selective Search}
+
+Query performance prediction (QPP) tries to estimate, without relevance labels, how well a search will work for a given query~\cite{carmel2010difficulty}. \emph{Pre-retrieval} predictors look only at the query and statistics of the collection; the clarity score~\cite{cronen2002predicting} is a well-known example. \emph{Post-retrieval} predictors examine the ranked list that a search returns, for example through the spread of its scores~\cite{zhou2007wig,shtok2012nqc}. The first probe of TAE-R is a pre-retrieval predictor in this sense, and the second is a post-retrieval predictor.
+
+Selective search~\cite{kulkarni2015selective} divides a large collection into topical shards and searches only the shards that are likely to hold relevant documents. Resource-selection methods such as ReDDE~\cite{si2003redde} estimate how relevant documents are spread over shards by looking at a sample of top-ranked documents. The topic filter of AT-RAG is a form of selective search that always picks exactly one shard. The second probe of TAE-R, which counts how the top passages of one scan are spread over topics, follows the same idea as these resource-selection estimates.
+
+\section{Summary and Research Gap}
+
+Table~\ref{tab:lit} summarises the most relevant work.
+
+\begin{table}[t]
+\centering
+\caption{Summary of related work}
+\label{tab:lit}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+Work & Main idea & Limitation for this problem \\
+\midrule
+RAG~\cite{lewis2020rag} & Retrieve passages, then generate & One search; weak on multi-hop \\
+IRCoT~\cite{trivedi2023ircot} & Search again after each reasoning step & Many LLM calls; no filtering \\
+Adaptive-RAG~\cite{jeong2024adaptiverag} & Classifier chooses the number of retrieval steps & Search scope is not adapted \\
+AT-RAG~\cite{rezaei2024atrag} & Single-topic filter inside an iterative loop & Evidence loss not measured; scope fixed \\
+Multi-Meta-RAG~\cite{poliakov2024multimeta}, MODE~\cite{anand2025mode} & Metadata or cluster filters for RAG & No check that evidence is kept \\
+QPP~\cite{cronen2002predicting,zhou2007wig} & Predict search quality before or after a search & Not applied to RAG topic filters \\
+Selective search~\cite{kulkarni2015selective,si2003redde} & Search only the likely shards & Studied for single-hop search \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The review shows a clear gap. No earlier work measures how much evidence a topic filter removes from multi-hop questions, and no topic-filtered RAG system decides the scope of its filter per question. Ideas from query performance prediction and selective search have not been used for this purpose. Finally, the original AT-RAG evaluation does not separate the effect of the filter from the effect of the other components. This project addresses these points.

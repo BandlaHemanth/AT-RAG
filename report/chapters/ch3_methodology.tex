@@ -1,0 +1,129 @@
+\chapter{Proposed Methodology and System Design}
+\label{ch:method}
+
+This chapter describes the proposed router, TAE-R, and the design of the evaluation. The rules of the study were committed to the project repository before each experiment.
+
+\section{Overview}
+
+The idea of TAE-R is simple: before searching, predict whether a topic filter will still contain all the passages a question needs, and filter only when this prediction is confident. Depending on the prediction, TAE-R searches one topic, three topics or the whole collection.
+
+The evaluation follows four rules, which are described in more detail in Chapter~\ref{ch:testing}: no data leakage, each test set used only once, compared systems that differ only in the filter, and reporting of all results, including negative ones.
+
+\section{Data, Splits and Passage Collections}
+
+The three datasets are used in the processed form released with the AT-RAG code. In this form every question comes with a set of context passages, and the passages that support the answer (the \emph{gold} passages) are marked. Each dataset has a training file and a development file. The released ``subsampled'' test files of 100 and 500 questions were all taken from the development file, and earlier design work had used them, so they were set aside and never used for the final results.
+
+The questions were split with a fixed hash-based ordering (Table~\ref{tab:splits}). The final test set is the development file without the 600 set-aside questions. From the training file, one part trains the TAE-R predictors, one part serves as the validation set for every design choice, and the remaining questions supply passages for fitting the topic model.
+
+\begin{table}[t]
+\centering
+\caption{Question splits used in the experiments}
+\label{tab:splits}
+\small
+\begin{tabular}{lrrrl}
+\toprule
+Split & 2Wiki & HotpotQA & MuSiQue & Purpose \\
+\midrule
+Set aside (subsampled files) & 600 & 600 & 600 & not used \\
+Final test set & 11,976 & 6,805 & 1,817 & run once \\
+\quad subset for answer tests & 500 & 300 & 300 & full AT-RAG loop \\
+Router training & 8,000 & 4,711 & 1,538 & TAE-R predictors \\
+Validation & 4,576 & 2,694 & 879 & choices and gates \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two passage collections are kept strictly apart.
+
+\textbf{Topic-fitting passages.} These come from the training questions that are not used anywhere else. Any passage that also appears in a validation or test question, or that has the same title as such a passage, is removed. For 2WikiMultiHopQA this leaves 300,579 passages, and the topic models are fitted only on them.
+
+\textbf{Search pools.} The final search pool of a dataset contains every passage of every final test question, both gold and distracting passages, without looking at the gold labels: 56,680 passages for 2WikiMultiHopQA, 66,609 for HotpotQA and 21,100 for MuSiQue. These passages receive topic labels from the already-fitted model; the model is never refitted on them. All the questions of a dataset search the same pool, which is about ten times larger than the store used in the released AT-RAG code.
+
+\section{Topic Model}
+
+Five candidate topic models were fixed in advance: three HDBSCAN models on a shared UMAP projection (the BERTopic approach) and two spherical $k$-means models with 100 and 300 clusters. To avoid favouring TAE-R, the model was chosen by the AllGold@5 of the \emph{original} filter on the validation set, among models searching at most half of the collection, with close cases decided by Recall@5 and then by cost. The chosen model, called H2, has 315 topics plus an outlier group. The 300-cluster $k$-means model (K2) was kept as a second model for checking robustness.
+
+\section{Design of TAE-R}
+\label{sec:taer}
+
+Figure~\ref{fig:taer} shows how TAE-R handles a question. Each question is embedded once with the MiniLM encoder.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=5mm and 7mm,
+  box/.style={draw, align=center, font=\small, minimum height=10mm, text width=2.8cm},
+  dec/.style={draw, diamond, aspect=2, align=center, font=\small, inner sep=1pt},
+  res/.style={box, text width=2.3cm, fill=gray!15},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box, text width=2.2cm] (q) {Question\\(MiniLM vector)};
+\node[box, above right=1mm and 8mm of q] (p1) {Probe 1: compare with\\316 topic centres\\(6 features)};
+\node[box, below right=1mm and 8mm of q] (p2) {Probe 2: one scan,\\top 20 passages\\(9 features)};
+\node[box, right=36mm of q, text width=2.7cm] (lr) {Two logistic\\regressions give\\$P_1$ and $P_3$};
+\node[dec, right=7mm of lr] (d1) {$P_1 \ge 0.75$?};
+\node[dec, below=7mm of d1] (d3) {$P_3 \ge 0.80$?};
+\node[res, right=7mm of d1] (s1) {Search 1 topic\\(S1)};
+\node[res, right=7mm of d3] (s3) {Search 3 topics\\(S3)};
+\node[res, below=6mm of d3] (un) {Search whole\\collection};
+\draw[arr] (q) -- (p1); \draw[arr] (q) -- (p2);
+\draw[arr] (p1) -- (lr); \draw[arr] (p2) -- (lr);
+\draw[arr] (lr) -- (d1);
+\draw[arr] (d1) -- node[above, font=\scriptsize]{yes} (s1);
+\draw[arr] (d1) -- node[right, font=\scriptsize]{no} (d3);
+\draw[arr] (d3) -- node[above, font=\scriptsize]{yes} (s3);
+\draw[arr] (d3) -- node[right, font=\scriptsize]{no} (un);
+\end{tikzpicture}}
+\caption[Routing procedure of TAE-R]{Routing procedure of TAE-R. The final top-5 ranking reuses the scores of the Probe-2 scan, so no second search is needed.}
+\label{fig:taer}
+\end{figure}
+
+\subsection{Probe 1: how certain is the topic model?}
+
+The question vector is compared with the centre of every topic (315 topics and the outlier group). Six features describe how certain the topic assignment is: the highest similarity, the gap between the best and second-best similarity, the entropy of the similarity scores after a softmax, the HDBSCAN membership strength of the question, whether the question is an outlier, and whether the closest centre agrees with the predicted topic. Similar measures of confidence are common in machine learning~\cite{hendrycks2017baseline,settles2009active}. This probe does not search any passages.
+
+\subsection{Probe 2: where does the evidence seem to be?}
+
+One exact scan of the whole pool is performed and the 20 most similar passages are kept. Each of them is weighted by its similarity score, and nine features describe how these passages are spread over topics: the share of the weight held by the leading topic and by the leading three topics, the number of distinct topics, the share of outlier passages, the highest and the mean similarity, the drop in similarity from the first to the fifth passage, and whether the leading topic agrees with Probe~1 and with the predicted topic. Because the final top-5 ranking inside the chosen route is taken from this same scan, the probe adds no extra search.
+
+\subsection{Routes and predictors}
+
+Three routes are possible: S1, the leading topic of Probe~2; S3, its three leading topics; and the whole collection. For each router-training question two labels are computed: whether all its gold passages lie in S1, and whether they lie in S3. Two logistic regressions on the fifteen standardised features learn to predict these labels and give the probabilities $P_1$ and $P_3$. The route is then
+\begin{equation}
+\text{route}(q)=
+\begin{cases}
+\text{S1} & \text{if } P_1(q)\ge t_1,\\
+\text{S3} & \text{else if } P_3(q)\ge t_3,\\
+\text{whole collection} & \text{otherwise.}
+\end{cases}
+\end{equation}
+
+\subsection{Choosing the thresholds}
+
+The thresholds $t_1$ and $t_3$ were chosen from a grid of values between 0.30 and 0.95 using five-fold cross-validation on the router-training questions only. The configuration with the best AllGold@5 was preferred, and among configurations within 0.25 points of the best, the one that searched the smallest part of the collection was taken. This gave $t_1=0.75$ and $t_3=0.80$. The validation set was not used for this choice.
+
+\section{Systems Compared}
+
+All systems use the same MiniLM vectors, exact search and $k=5$; they differ only in which passages are allowed to be searched.
+\begin{itemize}
+  \item \textbf{Original (strict):} only the passages with the query's single topic, as in AT-RAG.
+  \item \textbf{Fixed three:} the query's topic plus the two topics with the next highest HDBSCAN membership weight, with no thresholds.
+  \item \textbf{TAE V1 and TAE V2:} two rule-based versions developed earlier in this project. V1 falls back to the whole collection for outlier questions; V2 uses HDBSCAN membership weights with fixed thresholds.
+  \item \textbf{TAE-R:} the proposed router, and \textbf{TAE-R-P1}, an ablation that uses only Probe~1.
+  \item \textbf{Unfiltered:} the whole collection.
+  \item \textbf{Oracle:} the topics that actually contain the gold passages. It cannot be used in practice and serves as an upper bound for any topic filter.
+\end{itemize}
+
+\section{Evaluation Measures}
+
+Let $G(q)$ be the gold passages of question $q$, $A(q)$ the passages a method allows, and $T_5(q)$ the five passages it returns. Over a set of questions $Q$:
+\begin{align}
+\text{AllGold@5} &= \frac{1}{|Q|}\sum_{q\in Q}\mathbf{1}\big[G(q)\subseteq T_5(q)\big], \\
+\text{Recall@5} &= \frac{1}{|Q|}\sum_{q\in Q}\frac{|G(q)\cap T_5(q)|}{|G(q)|}, \\
+\text{Gold availability} &= \frac{1}{|Q|}\sum_{q\in Q}\mathbf{1}\big[G(q)\subseteq A(q)\big].
+\end{align}
+AllGold@5 is the main measure, because a multi-hop question needs all its evidence. Gold availability is an upper limit on AllGold@5 for any ranking method. Final answers are scored with exact match (EM) and token F1 after the usual normalisation of lower-casing and removing punctuation and articles~\cite{rajpurkar2016squad}.
+
+All comparisons are paired. Differences are reported with 95\% confidence intervals from a paired bootstrap with 10,000 resamples~\cite{efron1993bootstrap}. For yes/no outcomes such as AllGold@5 and EM, the exact McNemar test~\cite{mcnemar1947} is used; it considers only the questions on which the two systems disagree. A system is called \emph{better} if the whole interval is above zero and \emph{equivalent} if the whole interval lies within $\pm1$ percentage point~\cite{lakens2017equivalence}.
+
+Two checks with fixed thresholds were applied on the validation set before the final runs. \textbf{Gate~1} measured the share of questions whose gold passages lie in two or more topics (threshold: 20\%). \textbf{Gate~2} required TAE-R to be equivalent to unfiltered search within one point before it could be frozen.
