@@ -11,7 +11,7 @@ The evaluation follows four rules, which are described in more detail in Chapter
 
 \section{Data, Splits and Passage Collections}
 
-The three datasets are used in the processed form released with the AT-RAG code. In this form every question comes with a set of context passages, and the passages that support the answer (the \emph{gold} passages) are marked. Each dataset has a training file and a development file. The released ``subsampled'' test files of 100 and 500 questions were all taken from the development file, and earlier design work had used them, so they were set aside and never used for the final results.
+Three multi-hop benchmarks are used. HotpotQA~\cite{yang2018hotpotqa} contains bridge questions, where the first passage leads to the entity described in the second, and comparison questions about two named entities. 2WikiMultiHopQA~\cite{ho2020twowiki} was built from Wikipedia and Wikidata and adds compositional, inference and bridge-comparison questions. MuSiQue~\cite{trivedi2022musique} combines two to four single-hop questions and removes questions that can be answered by shortcuts, which makes it the hardest of the three. The datasets are used in the processed form released with the AT-RAG code. In this form every question comes with a set of context passages, and the passages that support the answer (the \emph{gold} passages) are marked. Each dataset has a training file and a development file. The released ``subsampled'' test files of 100 and 500 questions were all taken from the development file, and earlier design work had used them, so they were set aside and never used for the final results.
 
 The questions were split with a fixed hash-based ordering (Table~\ref{tab:splits}). The final test set is the development file without the 600 set-aside questions. From the training file, one part trains the TAE-R predictors, one part serves as the validation set for every design choice, and the remaining questions supply passages for fitting the topic model.
 
@@ -41,12 +41,12 @@ Two passage collections are kept strictly apart.
 
 \section{Topic Model}
 
-Five candidate topic models were fixed in advance: three HDBSCAN models on a shared UMAP projection (the BERTopic approach) and two spherical $k$-means models with 100 and 300 clusters. To avoid favouring TAE-R, the model was chosen by the AllGold@5 of the \emph{original} filter on the validation set, among models searching at most half of the collection, with close cases decided by Recall@5 and then by cost. The chosen model, called H2, has 315 topics plus an outlier group. The 300-cluster $k$-means model (K2) was kept as a second model for checking robustness.
+BERTopic~\cite{grootendorst2022bertopic}, the topic model of AT-RAG, reduces the passage vectors with UMAP~\cite{mcinnes2018umap} and clusters them with HDBSCAN~\cite{campello2013hdbscan,mcinnes2017hdbscan}. HDBSCAN finds dense groups of points without being told their number, marks points in sparse regions as outliers (topic $-1$), and can give a new point a membership strength between 0 and 1. Spherical $k$-means~\cite{dhillon2001spherical} is a simpler alternative that puts every point into the cluster with the most similar centre and has no outlier group. Five candidate topic models were fixed in advance: three HDBSCAN models on a shared UMAP projection (the BERTopic approach) and two spherical $k$-means models with 100 and 300 clusters. To avoid favouring TAE-R, the model was chosen by the AllGold@5 of the \emph{original} filter on the validation set, among models searching at most half of the collection, with close cases decided by Recall@5 and then by cost. The chosen model, called H2, has 315 topics plus an outlier group. The 300-cluster $k$-means model (K2) was kept as a second model for checking robustness.
 
 \section{Design of TAE-R}
 \label{sec:taer}
 
-Figure~\ref{fig:taer} shows how TAE-R handles a question. Each question is embedded once with the MiniLM encoder.
+Figure~\ref{fig:taer} shows how TAE-R handles a question. Each question is embedded once with \texttt{all-MiniLM-L6-v2}~\cite{wang2020minilm,reimers2019sbert}, the small sentence encoder used by AT-RAG.
 
 \begin{figure}[t]
 \centering
@@ -80,11 +80,11 @@ Figure~\ref{fig:taer} shows how TAE-R handles a question. Each question is embed
 
 \subsection{Probe 1: how certain is the topic model?}
 
-The question vector is compared with the centre of every topic (315 topics and the outlier group). Six features describe how certain the topic assignment is: the highest similarity, the gap between the best and second-best similarity, the entropy of the similarity scores after a softmax, the HDBSCAN membership strength of the question, whether the question is an outlier, and whether the closest centre agrees with the predicted topic. Similar measures of confidence are common in machine learning~\cite{hendrycks2017baseline,settles2009active}. This probe does not search any passages.
+The question vector is compared with the centre of every topic (315 topics and the outlier group). Six features describe how certain the topic assignment is: the highest similarity, the gap between the best and second-best similarity, the entropy of the similarity scores after a softmax, the HDBSCAN membership strength of the question, whether the question is an outlier, and whether the closest centre agrees with the predicted topic. Similar measures of confidence are common in machine learning~\cite{hendrycks2017baseline,settles2009active}. This probe does not search any passages; in the terms of query performance prediction it is a pre-retrieval predictor~\cite{cronen2002predicting}.
 
 \subsection{Probe 2: where does the evidence seem to be?}
 
-One exact scan of the whole pool is performed and the 20 most similar passages are kept. Each of them is weighted by its similarity score, and nine features describe how these passages are spread over topics: the share of the weight held by the leading topic and by the leading three topics, the number of distinct topics, the share of outlier passages, the highest and the mean similarity, the drop in similarity from the first to the fifth passage, and whether the leading topic agrees with Probe~1 and with the predicted topic. Because the final top-5 ranking inside the chosen route is taken from this same scan, the probe adds no extra search.
+One exact scan of the whole pool is performed and the 20 most similar passages are kept. Each of them is weighted by its similarity score, and nine features describe how these passages are spread over topics: the share of the weight held by the leading topic and by the leading three topics, the number of distinct topics, the share of outlier passages, the highest and the mean similarity, the drop in similarity from the first to the fifth passage, and whether the leading topic agrees with Probe~1 and with the predicted topic. Because the final top-5 ranking inside the chosen route is taken from this same scan, the probe adds no extra search. It is a post-retrieval predictor~\cite{zhou2007wig,shtok2012nqc} and resembles the resource-selection estimates of selective search~\cite{si2003redde}.
 
 \subsection{Routes and predictors}
 
