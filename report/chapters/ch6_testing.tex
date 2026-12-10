@@ -46,7 +46,7 @@ Both decision gates were passed on the validation set before the final runs: 63.
 
 \section{Data Integrity}
 
-Every important file (splits, passage collections, embedding matrices, topic models, saved predictors and result files) was stored in private Kaggle datasets together with its SHA-256 checksum, which is also written in the protocol. Before a run, the main scripts verify the checksums of their inputs, and they refuse to continue if an input has changed. In one end-to-end run a required router file was missing from the inputs; the run stopped before producing any result, the file was added together with a checksum check, and the run was started again from the beginning. The final result archives of the stronger-retriever experiments are also stored in the repository with their checksums.
+Every important file (splits, passage collections, embedding matrices, topic models, saved predictors and result files) was stored in private Kaggle datasets together with its SHA-256 checksum, which is also written in the protocol. Before a run, the main scripts verify the checksums of their inputs, and they refuse to continue if an input has changed. In one end-to-end run a required router file was missing from the inputs; the run stopped before producing any result. After the missing file and a checksum test for it were added, a completely fresh run was made. The final result archives of the stronger-retriever experiments are also stored in the repository with their checksums.
 
 \section{Speed of Retrieval}
 \label{sec:latency}
