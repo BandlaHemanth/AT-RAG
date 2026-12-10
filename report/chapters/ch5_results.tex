@@ -9,7 +9,7 @@ On the 2WikiMultiHopQA validation set (4,576 questions, 56,655 passages), unfilt
 
 With H2, the gold passages of \textbf{63.5\%} of validation questions lie in two or more different topics. This is far above the 20\% threshold of Gate~1. With the $k$-means models, which have no outlier group, the share is even higher (84\% and 91\%). In other words, for most multi-hop questions there is no single topic that holds all the evidence, so a filter that keeps only one topic is bound to lose some of it.
 
-Table~\ref{tab:validation} shows all methods on the validation set. TAE-R reached 16.17\% AllGold@5, only 0.11 points below unfiltered search, with interval $[-0.22, 0.00]$. Since the whole interval lies inside the $\pm1$-point margin, Gate~2 declared TAE-R equivalent to unfiltered search, and the router was frozen for the final runs. The rule-based versions TAE V1 and TAE V2 lie between the original filter and TAE-R.
+Table~\ref{tab:validation} shows all methods on the validation set. TAE-R reached 16.17\% AllGold@5, only 0.11 points below unfiltered search, with interval $[-0.22, 0.00]$. Since the whole interval lies inside the $\pm1$-point margin, Gate~2 declared TAE-R equivalent to unfiltered search, and the router was frozen for the final runs.
 
 \begin{table}[t]
 \centering
@@ -21,8 +21,6 @@ Table~\ref{tab:validation} shows all methods on the validation set. TAE-R reache
 Method & AllGold@5 (\%) & Recall@5 (\%) & Share of collection searched \\
 \midrule
 Original (strict) & 5.22 & 31.01 & 0.383 \\
-TAE V1 & 11.10 & 39.78 & 0.681 \\
-TAE V2 & 13.51 & 43.46 & 0.804 \\
 TAE-R-P1 & 16.13 & 48.04 & 0.975 \\
 \textbf{TAE-R} & \textbf{16.17} & \textbf{48.41} & 0.922 \\
 Unfiltered & 16.28 & 48.54 & 1.000 \\
@@ -46,7 +44,6 @@ Each final test set was run once with the saved router, without any retraining. 
 \midrule
 Test questions / passages & 11,976 / 56,680 & 6,805 / 66,609 & 1,817 / 21,100 \\
 Original (strict) & 7.08 & 16.44 & 6.16 \\
-TAE V2 & 14.21 & 29.76 & 8.97 \\
 \textbf{TAE-R} & \textbf{16.52} & \textbf{34.83} & \textbf{10.29} \\
 Unfiltered & 16.65 & 35.03 & 10.29 \\
 Oracle (upper bound) & 20.87 & 40.22 & 12.49 \\
@@ -57,7 +54,7 @@ TAE-R $-$ unfiltered & $-0.13$ & $-0.21$ & $0.00$ \\
 \end{tabular}
 \end{table}
 
-On 2WikiMultiHopQA, TAE-R improves AllGold@5 from 7.08\% to 16.52\%, a gain of \textbf{9.44 points} (interval $[+8.87, +10.03]$). It retrieves the complete evidence for 1,233 questions that the original filter misses, and misses 102 that the original finds ($p<10^{-200}$); Recall@5 rises from 30.83\% to 48.72\%. Compared with unfiltered search it is 0.13 points lower ($[-0.23,-0.03]$). The difference is detectable with this many questions, but it is well inside the one-point margin, so the two are equivalent. The rule-based TAE V2 recovers about three quarters of the gain, which shows that learning the routing decision adds about 2.3 points over fixed rules.
+On 2WikiMultiHopQA, TAE-R improves AllGold@5 from 7.08\% to 16.52\%, a gain of \textbf{9.44 points} (interval $[+8.87, +10.03]$). It retrieves the complete evidence for 1,233 questions that the original filter misses, and misses 102 that the original finds ($p<10^{-200}$); Recall@5 rises from 30.83\% to 48.72\%. Compared with unfiltered search it is 0.13 points lower ($[-0.23,-0.03]$). The difference is detectable with this many questions, but it is well inside the one-point margin, so the two are equivalent.
 
 On HotpotQA, TAE-R improves on the original filter by 18.38 points (interval $[+17.38, +19.41]$), and on MuSiQue by 4.13 points (interval $[+3.03, +5.28]$), both with $p<10^{-12}$. On MuSiQue the result of TAE-R is identical to unfiltered search for every question: it filtered 921 of the 1,817 questions, but in each of these cases the filtered route kept the same top five passages.
 
@@ -65,12 +62,12 @@ The oracle filter is 2 to 5 points above unfiltered search on every dataset. A g
 
 \section{Why the Original Filter Fails}
 
-Figure~\ref{fig:availability} shows the gold availability of each method, that is, the share of questions whose gold passages all lie inside the searched set. The original filter keeps the complete evidence searchable for only 31.5\% of 2WikiMultiHopQA questions, 36.2\% of HotpotQA questions and 30.2\% of MuSiQue questions. For the other questions at least one needed passage is removed before any ranking, and nothing later in the pipeline can recover it. TAE-R raises gold availability to 96.4\%, 94.7\% and 92.9\%. This is the main reason for all the improvements reported in this chapter.
+Figure~\ref{fig:availability} shows the gold availability of the original filter and of TAE-R, that is, the share of questions whose gold passages all lie inside the searched set. The original filter keeps the complete evidence searchable for only 31.5\% of 2WikiMultiHopQA questions, 36.2\% of HotpotQA questions and 30.2\% of MuSiQue questions. For the other questions at least one needed passage is removed before any ranking, and nothing later in the pipeline can recover it. TAE-R raises gold availability to 96.4\%, 94.7\% and 92.9\%. This is the main reason for all the improvements reported in this chapter.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.85\textwidth]{gold_availability.pdf}
-\caption{Gold availability of each method on the three final test sets}
+\caption[Gold availability of the original filter and TAE-R]{Gold availability of the original AT-RAG filter and TAE-R on the three final test sets. Unfiltered search and the oracle keep all gold passages by definition (dashed line).}
 \label{fig:availability}
 \end{figure}
 

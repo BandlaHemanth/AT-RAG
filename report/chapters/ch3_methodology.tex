@@ -170,29 +170,11 @@ Agreement between the probes and the predicted topic & This project & When the t
 
 \subsection{Evidence from the experiments}
 
-Three results recorded on the 2WikiMultiHopQA validation set (4,576 questions) show that both probes are needed.
+Two results recorded on the 2WikiMultiHopQA validation set (4,576 questions) show that both probes are needed.
 
 \textbf{Reason B is the more common one.} With the selected topic model, the gold passages of 63.5\% of validation questions lie in two or more topics (Gate~1). Only 36.5\% of questions have all their evidence in a single topic. A design that looked only at the confidence of the topic model would therefore miss the main cause of evidence loss, and this is why a probe of the collection was added.
 
-\textbf{Simpler designs were tried first and performed worse.} Before TAE-R, two rule-based versions were built in this project (Table~\ref{tab:evolution}). TAE~V1 searched the whole collection only for questions that the topic model marked as outliers. TAE~V2 used the HDBSCAN membership weights of the question, a Probe-1 kind of signal, with fixed thresholds. Each step recovered part of the loss, but only TAE-R, which combines both probes in learned predictors, reached the level of unfiltered search.
-
-\begin{table}[t]
-\centering
-\caption{How the design developed (2WikiMultiHopQA validation set, AllGold@5)}
-\label{tab:evolution}
-\small
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{1.8cm}}
-\toprule
-Version & Signals used & AllGold@5 (\%) \\
-\midrule
-Original AT-RAG & Always the single predicted topic & 5.22 \\
-TAE V1 & Search everything only for outlier questions & 11.10 \\
-TAE V2 & HDBSCAN membership weights with fixed thresholds (question only) & 13.51 \\
-\textbf{TAE-R} & \textbf{Probe 1 and Probe 2 in two learned predictors} & \textbf{16.17} \\
-Unfiltered search & --- & 16.28 \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\textbf{How TAE-R was reached.} Before TAE-R, two simpler rule-based versions were built during the project. TAE~V1 searched the whole collection only for questions that the topic model marked as outliers, and TAE~V2 used the HDBSCAN membership weights of the question with fixed thresholds. Both looked only at the question, that is, only at Reason~A, and fixed rules of this kind could not tell when the evidence of a question was spread over several topics. This led to the second probe and to predictors learned from data. The two earlier versions are mentioned here only as part of the development of the method; they are not used in the comparisons of Chapter~\ref{ch:results}.
 
 \textbf{The ablation shows what Probe~2 adds.} TAE-R-P1 is the same router with Probe~1 only. Table~\ref{tab:ablation} compares the two. Both reach almost the same AllGold@5 and both stay within one point of unfiltered search. The difference is in how often they can safely narrow the search: with Probe~1 alone the router restricted the search for 243 validation questions, while with both probes it restricted it for 822, that is, 3.4 times as many, at the same accuracy. On the final 2WikiMultiHopQA test set the full router searched 86.8\% of the collection on average, against 97.5\% for TAE-R-P1. Probe~2 is therefore what allows TAE-R to filter at all without losing evidence.
 
@@ -274,12 +256,11 @@ MuSiQue, H2 settings & 1,538 & 0.75 & 0.75 \\
 All systems use the same MiniLM vectors, exact search and $k=5$; they differ only in which passages are allowed to be searched.
 \begin{itemize}
   \item \textbf{Original (strict):} only the passages with the query's single topic, as in AT-RAG.
-  \item \textbf{Fixed three:} the query's topic plus the two topics with the next highest HDBSCAN membership weight, with no thresholds.
-  \item \textbf{TAE V1 and TAE V2:} two rule-based versions developed earlier in this project. V1 falls back to the whole collection for outlier questions; V2 uses HDBSCAN membership weights with fixed thresholds.
   \item \textbf{TAE-R:} the proposed router, and \textbf{TAE-R-P1}, an ablation that uses only Probe~1.
   \item \textbf{Unfiltered:} the whole collection.
   \item \textbf{Oracle:} the topics that actually contain the gold passages. It cannot be used in practice and serves as an upper bound for any topic filter.
 \end{itemize}
+The method is compared with the original AT-RAG filter; unfiltered search and the oracle serve as reference points. The earlier rule-based versions TAE~V1 and TAE~V2 (Section~\ref{sec:justify}) are not part of the comparison.
 
 \section{Evaluation Measures}
 

@@ -29,24 +29,27 @@ def save(fig, out, name):
 
 def gold_availability(out):
     # Sections 21 (2Wiki) and 23 (replication analysis): share of questions with all gold paragraphs searchable.
-    methods = ["Strict (original)", "Fixed three", "TAE V1", "TAE V2", "TAE-R"]
-    vals = {"2WikiMultiHopQA": [31.50, 36.29, 72.07, 82.55, 96.44],
-            "HotpotQA": [36.22, 43.42, 65.22, 81.44, 94.67],
-            "MuSiQue": [30.21, 34.89, 65.82, 81.40, 92.85]}
-    colors = [ORANGE, LIGHT, GREY, "#5E5E5E", BLUE]
-    fig, ax = plt.subplots(figsize=(6.3, 2.9))
+    # Only the original filter and TAE-R are compared; unfiltered search and the oracle keep every gold
+    # paragraph by definition and are shown as a 100% reference line.
+    methods = ["Original AT-RAG (single topic)", "TAE-R"]
+    vals = {"2WikiMultiHopQA": [31.50, 96.44], "HotpotQA": [36.22, 94.67], "MuSiQue": [30.21, 92.85]}
+    colors = [ORANGE, BLUE]
+    fig, ax = plt.subplots(figsize=(6.0, 2.9))
     x = np.arange(len(DATASETS))
-    w = 0.16
+    w = 0.32
+    ax.axhline(100, color=GREY, linestyle="--", linewidth=0.9, zorder=0,
+               label="Unfiltered search and oracle (100%)")
     for i, (m, c) in enumerate(zip(methods, colors)):
         v = [vals[d][i] for d in DATASETS]
-        bars = ax.bar(x + (i - 2) * w, v, w, label=m, color=c)
-        if m in ("Strict (original)", "TAE-R"):
-            for b, val in zip(bars, v):
-                ax.text(b.get_x() + b.get_width() / 2, val + 1.5, f"{val:.1f}", ha="center", fontsize=7)
+        bars = ax.bar(x + (i - 0.5) * w, v, w, label=m, color=c)
+        for b, val in zip(bars, v):
+            label = f"{int(val * 10 + 0.5) / 10:.1f}"  # round half up, as in the text (92.85 -> 92.9)
+            ax.text(b.get_x() + b.get_width() / 2, val - 7, label, ha="center", fontsize=8, color="white",
+                    fontweight="bold")
     ax.set_xticks(x, DATASETS)
     ax.set_ylabel("Gold availability (%)")
-    ax.set_ylim(0, 108)
-    ax.legend(ncol=5, fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, 1.13))
+    ax.set_ylim(0, 118)
+    ax.legend(ncol=3, fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, 1.14))
     save(fig, out, "gold_availability")
 
 
