@@ -17,10 +17,12 @@ In short, a topic filter for multi-hop questions should decide per question how 
 
 \section{Future Scope}
 
+The results of this project point to three directions in which the work can be extended. Each of them follows from a limitation that was measured in Chapter~\ref{ch:results}.
+
 \begin{enumerate}
-  \item \textbf{Larger collections.} On collections with millions of passages filtering could save real time; TAE-R should be tested there.
-  \item \textbf{Using the oracle headroom.} A perfect topic filter beats unfiltered search by 2 to 5 points. Features from the reranker scores or from the first reasoning step of the language model may capture part of this gain.
-  \item \textbf{Retriever-aware routing.} With a strong reranker, thresholds chosen for each retriever, or keeping more topics, could remove the small cost of TAE-R's filtered routes.
-  \item \textbf{Selective second search.} A second search helped bridge questions but hurt comparison questions; a router could decide per question whether to search again.
-  \item \textbf{Stronger models and measures.} A stronger free LLM and an LLM-based judge would bring the evaluation closer to the paper.
+  \item \textbf{Larger collections.} The search pools used here contain between 21,100 and 66,609 passages. At this size, an exact scan of the whole pool takes less than 8~ms per question, so topic filtering does not save any time, and TAE-R was judged only on whether it keeps the evidence. In open-domain settings, where a system searches millions of passages, a full scan becomes expensive and restricting the search can reduce the cost considerably, as selective search has shown for large text collections~\cite{kulkarni2015selective}. A natural next step is to evaluate TAE-R on such a collection, possibly with an approximate nearest-neighbour index, and to measure both its accuracy and the time it saves compared with searching everything.
+
+  \item \textbf{Using the oracle headroom.} An oracle filter that keeps exactly the topics containing the gold passages is better than unfiltered search by 4.22, 5.19 and 2.20 points of AllGold@5 on 2WikiMultiHopQA, HotpotQA and MuSiQue. On 2WikiMultiHopQA, 505 questions are solved by the oracle but not by unfiltered search, and TAE-R solves only 10 of them, because its features predict whether the evidence will stay inside a topic but not whether removing the other topics will help the ranking. Features that capture this second effect, such as the scores of a cross-encoder reranker or the first reasoning step of the language model, could allow a router to recover part of this gain and to perform better than unfiltered search rather than only matching it.
+
+  \item \textbf{Retriever-aware routing.} With the stronger retriever (E5 encoder and BGE reranker), TAE-R remained far better than the original filter but fell 1.11 and 2.23 points below unfiltered search on 2WikiMultiHopQA and HotpotQA. A sharper ranker finds more of the passages that the filtered routes occasionally leave out, so the small cost of filtering becomes visible. In this project the predictors and thresholds were learned with the MiniLM retriever and then reused unchanged. Learning them with the retriever that will actually be used, or allowing more topics in the wider route when the ranker is strong, is expected to remove this gap.
 \end{enumerate}
