@@ -67,7 +67,7 @@ Figure~\ref{fig:taer} shows how TAE-R handles a question. Each question is embed
 \node[res, right=7mm of d3] (s3) {Search 3 topics\\(S3)};
 \node[res, below=6mm of d3] (un) {Search whole\\collection};
 \draw[arr] (q) -- (p1); \draw[arr] (q) -- (p2);
-\draw[arr] (p1.south) -- (lr.north west); \draw[arr] (p2.south) -- (lr.north east);
+\draw[arr] (p1) -- (lr); \draw[arr] (p2) -- (lr);
 \draw[arr] (lr) -- (d1);
 \draw[arr] (d1) -- node[above, font=\scriptsize]{yes} (s1);
 \draw[arr] (d1) -- node[right, font=\scriptsize]{no} (d3);
@@ -245,7 +245,7 @@ Four points make this procedure sound.
   \item \textbf{No leakage.} Only router-training questions are used. The validation set is used once afterwards, as an independent check, and the test sets are not used at all.
   \item \textbf{Honest probabilities.} Choosing thresholds on probabilities that a predictor produces for its own training questions would make it look more certain than it is. Out-of-fold predictions avoid this, because every probability comes from a model that did not see that question. Cross-validation is the standard way to choose such settings without using test data~\cite{kohavi1995study}.
   \item \textbf{Accuracy first, cost second.} The rule maximises complete-evidence retrieval and uses the size of the search only to break near ties, so a threshold is never chosen because it saves time at the cost of evidence.
-  \item \textbf{Consistent with the data.} On the router-training questions, a single topic held all the evidence for only 32.95\% of questions and three topics for 66.58\%. Because narrowing the search is usually unsafe, the procedure settled on high thresholds (0.75 and 0.80), so that the router filters only when the evidence for doing so is strong.
+  \item \textbf{Consistent with the data.} On the router-training questions, the route S1 (the leading topic of Probe~2) held all the evidence for only 32.95\% of questions, and the route S3 (its three leading topics) for 66.58\%. Because narrowing the search is usually unsafe, the procedure settled on high thresholds (0.75 and 0.80), so that the router filters only when the evidence for doing so is strong.
 \end{enumerate}
 
 The same procedure was run separately on each dataset's own router-training questions. The rule was fixed, but the resulting values differ slightly, as expected for datasets of different sizes and types (Table~\ref{tab:thresholds}). No value was copied from one dataset to another, and none was adjusted after the validation or test results were seen.
