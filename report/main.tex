@@ -143,24 +143,4 @@
 \bibliography{references}
 \endgroup
 
-% ======================= plagiarism report =======================
-% Save the checker's report as plagiarism_report.pdf next to main.tex;
-% it is then inserted here automatically.
-\clearpage
-\phantomsection
-\addcontentsline{toc}{chapter}{PLAGIARISM REPORT}
-\IfFileExists{plagiarism_report.pdf}{%
-  \includepdf[pages=-,pagecommand={\thispagestyle{plain}}]{plagiarism_report.pdf}%
-}{%
-  \chapter*{PLAGIARISM REPORT}
-  \vspace{2cm}
-  \begin{center}
-  \fbox{\parbox[c][8cm][c]{0.85\textwidth}{\centering
-  Similarity report to be attached here\\[6pt]
-  (save it as \texttt{plagiarism\_report.pdf} in the project folder)}}
-  \end{center}
-}
-
-\input{frontmatter/biodata}
-
 \end{document}
