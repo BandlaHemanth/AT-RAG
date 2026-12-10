@@ -67,14 +67,14 @@ Figure~\ref{fig:taer} shows how TAE-R handles a question. Each question is embed
 \node[res, right=7mm of d3] (s3) {Search 3 topics\\(S3)};
 \node[res, below=6mm of d3] (un) {Search whole\\collection};
 \draw[arr] (q) -- (p1); \draw[arr] (q) -- (p2);
-\draw[arr] (p1) -- (lr); \draw[arr] (p2) -- (lr);
+\draw[arr] (p1.south) -- (lr.north west); \draw[arr] (p2.south) -- (lr.north east);
 \draw[arr] (lr) -- (d1);
 \draw[arr] (d1) -- node[above, font=\scriptsize]{yes} (s1);
 \draw[arr] (d1) -- node[right, font=\scriptsize]{no} (d3);
 \draw[arr] (d3) -- node[above, font=\scriptsize]{yes} (s3);
 \draw[arr] (d3) -- node[right, font=\scriptsize]{no} (un);
 \end{tikzpicture}}
-\caption[Routing procedure of TAE-R]{Routing procedure of TAE-R. The final top-5 ranking reuses the scores of the Probe-2 scan, so no second search is needed.}
+\caption[Routing procedure of TAE-R]{Routing procedure of TAE-R. The final top-5 ranking reuses the scores of the Probe-2 scan, so no second search is needed. The thresholds shown are those for 2WikiMultiHopQA (Table~\ref{tab:thresholds} gives all datasets).}
 \label{fig:taer}
 \end{figure}
 
@@ -100,7 +100,174 @@ Three routes are possible: S1, the leading topic of Probe~2; S3, its three leadi
 
 \subsection{Choosing the thresholds}
 
-The thresholds $t_1$ and $t_3$ were chosen from a grid of values between 0.30 and 0.95 using five-fold cross-validation on the router-training questions only. The configuration with the best AllGold@5 was preferred, and among configurations within 0.25 points of the best, the one that searched the smallest part of the collection was taken. This gave $t_1=0.75$ and $t_3=0.80$. The validation set was not used for this choice.
+The thresholds $t_1$ and $t_3$ were chosen from a grid of values between 0.30 and 0.95 using five-fold cross-validation on the router-training questions only. The configuration with the best AllGold@5 was preferred, and among configurations within 0.25 points of the best, the one that searched the smallest part of the collection was taken. For 2WikiMultiHopQA this gave $t_1=0.75$ and $t_3=0.80$. The validation set was not used for this choice. Section~\ref{sec:justify} explains this procedure and the values obtained on each dataset in detail.
+
+\section{Justification of the Design Choices}
+\label{sec:justify}
+
+This section explains why TAE-R uses these two probes, why it offers one topic and three topics as its narrow routes, and how the thresholds $t_1$ and $t_3$ were obtained. Each choice is supported by earlier research, by results recorded during the project, or by both. The probes, the features, the routes and the rule for choosing the thresholds were written into the project protocol and committed to the repository on 12 November 2026, before the first validation run, so none of them was chosen by looking at validation or test results.
+
+\subsection{Two reasons why a topic filter loses evidence}
+
+A topic filter keeps all the evidence of a question only if two things are true: the topic model must place the question in the right topic, and all the passages the question needs must lie in that topic. Each condition can fail on its own, so TAE-R uses one probe for each (Figure~\ref{fig:tworeasons}).
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=6mm and 6mm,
+  box/.style={draw, align=center, font=\small, minimum height=10mm, text width=5.6cm},
+  head/.style={box, text width=10cm, fill=gray!15},
+  probe/.style={box, fill=gray!15, very thick},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[head] (top) {Why can a single-topic filter lose a needed passage?};
+\node[box, below left=8mm and -18mm of top] (a) {\textbf{Reason A:} the topic model is unsure or wrong about the topic of the question (the limitation stated by the AT-RAG authors)};
+\node[box, below right=8mm and -18mm of top] (b) {\textbf{Reason B:} the needed passages lie in different topics (for example, a film in one topic and a person in another)};
+\node[box, below=of a] (a2) {Visible from the \emph{question} alone: how confident is the topic model?};
+\node[box, below=of b] (b2) {Visible only in the \emph{collection}: where do the passages most similar to the question lie?};
+\node[probe, below=of a2] (p1) {\textbf{Probe 1} (6 features)\\top score, margin, entropy,\\membership strength, outlier flag, agreement};
+\node[probe, below=of b2] (p2) {\textbf{Probe 2} (9 features)\\topic shares of the top 20 passages,\\number of topics, similarity scores};
+\node[box, text width=7cm] (lr) at ($(top |- p1.south)+(0,-16mm)$) {Two logistic regressions estimate $P_1$ and $P_3$, the chances that one topic or three topics still hold all the evidence};
+\draw[arr] (top) -- (a); \draw[arr] (top) -- (b);
+\draw[arr] (a) -- (a2); \draw[arr] (b) -- (b2);
+\draw[arr] (a2) -- (p1); \draw[arr] (b2) -- (p2);
+\draw[arr] (p1.south) -- (lr.north west); \draw[arr] (p2.south) -- (lr.north east);
+\end{tikzpicture}}
+\caption{The two reasons a topic filter can lose evidence, and the probe that measures each of them.}
+\label{fig:tworeasons}
+\end{figure}
+
+\textbf{Reason A} is the weakness that the AT-RAG authors themselves point out: the method depends on assigning the correct topic, and a wrong or very broad topic lowers retrieval precision~\cite{rezaei2024atrag}. Whether the assignment is reliable can be judged from the question alone, by looking at how clearly the question belongs to one topic rather than to several. This is what Probe~1 measures, and it does so without searching any passages.
+
+\textbf{Reason B} cannot be seen from the question alone. Even when the question is placed in the right topic, the second passage of a multi-hop question may describe a different entity and sit in another topic. The only way to estimate this before the final search is to look at the collection itself. Probe~2 does this with one scan: if the 20 passages most similar to the question are spread over several topics, a single topic is unlikely to hold all the evidence.
+
+\subsection{Basis in earlier research}
+
+None of the fifteen features was invented for this project. Each one applies a signal that earlier work has shown to be useful for predicting whether a classification or a search can be trusted. Table~\ref{tab:featuresources} lists the sources.
+
+\begin{table}[t]
+\centering
+\caption{Earlier research behind the features of the two probes}
+\label{tab:featuresources}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X}
+\toprule
+Feature(s) & Source & What the source showed \\
+\midrule
+\multicolumn{3}{l}{\emph{Probe 1: how confident is the topic model?}} \\
+Highest similarity to a topic centre & Hendrycks and Gimpel~\cite{hendrycks2017baseline} & The highest confidence score of a classifier is a simple and reliable sign of whether its prediction is wrong \\
+Margin between the two best topics; entropy over all topics & Settles~\cite{settles2009active} & Margin and entropy are standard measures of how uncertain a model is between competing choices \\
+HDBSCAN membership strength; outlier flag & McInnes et al.~\cite{mcinnes2017hdbscan} & HDBSCAN gives each new point a membership strength and marks points that fit no cluster as outliers \\
+Predicting before any search & Cronen-Townsend et al.~\cite{cronen2002predicting} & How well a search will work can be predicted from the query alone, before retrieval \\
+\midrule
+\multicolumn{3}{l}{\emph{Probe 2: where does the evidence seem to be?}} \\
+Topic shares of the top 20 passages; number of distinct topics & Si and Callan~\cite{si2003redde} & Where the relevant documents lie across parts of a collection can be estimated from a sample of top-ranked documents \\
+Highest and mean similarity; drop from rank 1 to rank 5 & Zhou and Croft~\cite{zhou2007wig}; Shtok et al.~\cite{shtok2012nqc} & The scores of a ranked list predict whether the search found relevant material \\
+Agreement between the probes and the predicted topic & This project & When the topic model, the nearest centre and the top passages point to the same topic, a narrow search is more likely to be safe \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Evidence from the experiments}
+
+Three results recorded on the 2WikiMultiHopQA validation set (4,576 questions) show that both probes are needed.
+
+\textbf{Reason B is the more common one.} With the selected topic model, the gold passages of 63.5\% of validation questions lie in two or more topics (Gate~1). Only 36.5\% of questions have all their evidence in a single topic. A design that looked only at the confidence of the topic model would therefore miss the main cause of evidence loss, and this is why a probe of the collection was added.
+
+\textbf{Simpler designs were tried first and performed worse.} Before TAE-R, two rule-based versions were built in this project (Table~\ref{tab:evolution}). TAE~V1 searched the whole collection only for questions that the topic model marked as outliers. TAE~V2 used the HDBSCAN membership weights of the question, a Probe-1 kind of signal, with fixed thresholds. Each step recovered part of the loss, but only TAE-R, which combines both probes in learned predictors, reached the level of unfiltered search.
+
+\begin{table}[t]
+\centering
+\caption{How the design developed (2WikiMultiHopQA validation set, AllGold@5)}
+\label{tab:evolution}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{1.8cm}}
+\toprule
+Version & Signals used & AllGold@5 (\%) \\
+\midrule
+Original AT-RAG & Always the single predicted topic & 5.22 \\
+TAE V1 & Search everything only for outlier questions & 11.10 \\
+TAE V2 & HDBSCAN membership weights with fixed thresholds (question only) & 13.51 \\
+\textbf{TAE-R} & \textbf{Probe 1 and Probe 2 in two learned predictors} & \textbf{16.17} \\
+Unfiltered search & --- & 16.28 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{The ablation shows what Probe~2 adds.} TAE-R-P1 is the same router with Probe~1 only. Table~\ref{tab:ablation} compares the two. Both reach almost the same AllGold@5 and both stay within one point of unfiltered search. The difference is in how often they can safely narrow the search: with Probe~1 alone the router restricted the search for 243 validation questions, while with both probes it restricted it for 822, that is, 3.4 times as many, at the same accuracy. On the final 2WikiMultiHopQA test set the full router searched 86.8\% of the collection on average, against 97.5\% for TAE-R-P1. Probe~2 is therefore what allows TAE-R to filter at all without losing evidence.
+
+\begin{table}[t]
+\centering
+\caption{Ablation of Probe 2 (2WikiMultiHopQA validation set)}
+\label{tab:ablation}
+\small
+\begin{tabular}{lrrl}
+\toprule
+Router & \makecell[r]{Questions filtered\\(1 topic + 3 topics)} & \makecell[r]{AllGold@5\\(\%)} & \makecell[l]{Difference from unfiltered\\(95\% interval)} \\
+\midrule
+TAE-R-P1 (Probe 1) & 243 \;(212 + 31) & 16.13 & $-0.15$ $[-0.28, -0.02]$ \\
+TAE-R (both) & 822 \;(53 + 769) & 16.17 & $-0.11$ $[-0.22, \phantom{-}0.00]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why three topics and twenty passages}
+
+The middle route searches three topics. This number was carried over from TAE~V2, which allowed up to three topics, and was fixed in the protocol before TAE-R was run. The data support it: on the validation set, the three topics that hold the most gold passages contain all the gold passages for 96.9\% of questions, whereas a single topic does so for only 36.5\%. Three topics are therefore enough for almost every question while still excluding most of the collection.
+
+Probe~2 looks at the 20 most similar passages, four times the five passages that are finally returned. This gives a wider view of where related material lies than the final top five alone. The value was fixed in advance and was not tuned.
+
+\subsection{How the thresholds were chosen}
+
+The thresholds decide how sure the router must be before it narrows the search. For example, $t_1=0.75$ means that the router searches a single topic only when its predictor estimates at least a 75\% chance that this topic holds all the gold passages. A lower threshold filters more questions but loses more evidence; a higher one filters fewer questions and approaches unfiltered search. The thresholds were not set by hand. They were chosen by the procedure in Figure~\ref{fig:thresholds}, which was written into the protocol before it was run.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm,
+  box/.style={draw, align=center, font=\small, minimum height=9mm, text width=11.5cm},
+  key/.style={box, fill=gray!15, very thick},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (s1) {Router-training questions only (8,000 for 2WikiMultiHopQA); validation and test questions are not used};
+\node[box, below=of s1] (s2) {Five-fold cross-validation: each question receives probabilities $P_1$ and $P_3$ from predictors that were trained without it (out-of-fold predictions)};
+\node[box, below=of s2] (s3) {Try every pair of thresholds $t_1, t_3 \in \{0.30, 0.35, \dots, 0.95, \text{never}\}$, that is $15\times15=225$ pairs};
+\node[box, below=of s3] (s4) {For each pair, route all router-training questions and measure AllGold@5 and the share of the collection searched};
+\node[key, below=of s4] (s5) {Keep the pairs within 0.25 points of the best AllGold@5, and choose the one that searches the least\\$\Rightarrow$ $t_1=0.75$, $t_3=0.80$ for 2WikiMultiHopQA};
+\node[box, below=of s5] (s6) {Freeze the predictors and thresholds; check once on the validation set (Gate 2); then run each test set once};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4); \draw[arr] (s4) -- (s5); \draw[arr] (s5) -- (s6);
+\end{tikzpicture}
+\caption{Procedure used to choose the thresholds $t_1$ and $t_3$.}
+\label{fig:thresholds}
+\end{figure}
+
+Four points make this procedure sound.
+\begin{enumerate}
+  \item \textbf{No leakage.} Only router-training questions are used. The validation set is used once afterwards, as an independent check, and the test sets are not used at all.
+  \item \textbf{Honest probabilities.} Choosing thresholds on probabilities that a predictor produces for its own training questions would make it look more certain than it is. Out-of-fold predictions avoid this, because every probability comes from a model that did not see that question. Cross-validation is the standard way to choose such settings without using test data~\cite{kohavi1995study}.
+  \item \textbf{Accuracy first, cost second.} The rule maximises complete-evidence retrieval and uses the size of the search only to break near ties, so a threshold is never chosen because it saves time at the cost of evidence.
+  \item \textbf{Consistent with the data.} On the router-training questions, a single topic held all the evidence for only 32.95\% of questions and three topics for 66.58\%. Because narrowing the search is usually unsafe, the procedure settled on high thresholds (0.75 and 0.80), so that the router filters only when the evidence for doing so is strong.
+\end{enumerate}
+
+The same procedure was run separately on each dataset's own router-training questions. The rule was fixed, but the resulting values differ slightly, as expected for datasets of different sizes and types (Table~\ref{tab:thresholds}). No value was copied from one dataset to another, and none was adjusted after the validation or test results were seen.
+
+\begin{table}[t]
+\centering
+\caption{Thresholds produced by the same procedure on each dataset}
+\label{tab:thresholds}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Dataset and topic model & Router-training questions & $t_1$ & $t_3$ \\
+\midrule
+2WikiMultiHopQA, H2 (main model) & 8,000 & 0.75 & 0.80 \\
+2WikiMultiHopQA, K2 ($k$-means) & 8,000 & 0.65 & 0.65 \\
+HotpotQA, H2 settings & 4,711 & 0.80 & 0.85 \\
+MuSiQue, H2 settings & 1,538 & 0.75 & 0.75 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{How well the thresholds worked.} On the validation set, TAE-R with these thresholds was equivalent to unfiltered search (difference $-0.11$ points, Gate~2). On the 2WikiMultiHopQA test set, when TAE-R chose a single topic, that topic held all the gold passages in 78.9\% of cases; when it chose three topics, they held all the gold passages in 89.9\% of cases. On HotpotQA and MuSiQue, where the thresholds came from the same procedure without any change, TAE-R again stayed within one point of unfiltered search (Chapter~\ref{ch:results}).
 
 \section{Systems Compared}
 

@@ -20,7 +20,7 @@ Encoder & \texttt{all-MiniLM-L6-v2}, 384 dimensions, maximum length 256, normali
 Topic model (main) & UMAP (cosine, 15 neighbours, 5 dimensions, seed 42) + HDBSCAN (minimum cluster size 100, minimum samples 10); 315 topics \\
 Topic model (second) & spherical $k$-means, 300 clusters, seed 42 \\
 Search & exact cosine search; $k=5$ \\
-TAE-R & 15 features; scan depth 20; two logistic regressions ($C=1$); $t_1=0.75$, $t_3=0.80$ \\
+TAE-R & 15 features; scan depth 20; two logistic regressions ($C=1$); $t_1=0.75$, $t_3=0.80$ for 2WikiMultiHopQA (other datasets in Table~\ref{tab:thresholds}) \\
 Stronger retriever & \texttt{intfloat/e5-base-v2} encoder + \texttt{BAAI/bge-reranker-base} on the top 20 \\
 Language model & \texttt{qwen2.5:7b-instruct} (8-bit) through Ollama; temperature 0; seed 42 \\
 AT-RAG loop & released prompts; at most 5 rounds; 5 passages per search \\
