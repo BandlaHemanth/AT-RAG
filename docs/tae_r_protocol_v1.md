@@ -1164,3 +1164,17 @@ HDBSCAN outlier group has no centre (`topic_centroids` uses labels >= 0 only), s
 (55.66% of the 2WikiMultiHopQA final corpus under H2) can never be searched by it. This explains most of its very low
 searched share and availability. MODE's own paper clusters every chunk, so its result here is a lower bound for that
 method in a topic model with an outlier group; a model without outliers (K2, k-means) would be the fairer setting.
+
+## 27. Amendment v5.1: MODE on the k-means topic model K2 (declared 11 December 2026, after section 26, before this run)
+
+**Why, and what was seen first.** This check is added *after* the section-26 results were seen. Under H2 the MODE rule
+cannot reach the HDBSCAN outlier group, which has no centre (section 26 caveat). K2 (spherical k-means, frozen with
+H2 on 12 November 2026 and evaluated as the secondary model in section 18) puts every passage in a topic, which is
+the setting MODE's own paper uses. The run is a fairness check for the MODE comparison and does not replace the
+H2 results.
+
+**What runs.** `scripts/compare_other_filters.py --candidate K2` on the 2WikiMultiHopQA final test set only (K2 was
+not built for the HotpotQA and MuSiQue replications). Same baselines and fixed settings as section 26 (MODE m = 1, 2;
+selective search top 1, top 3 from the 20-passage scan), same measures and tests, the saved K2 predictor
+(`37c30a3e…`), and the same reproduction check against the recorded `final_retrieval_K2.json` (`5b4fd440…`). Nothing
+is tuned. The result is reported as it comes out, whichever way it goes.

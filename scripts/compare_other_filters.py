@@ -103,7 +103,7 @@ def compare(rows, choices, n_docs):
     return methods, stats, choices
 
 
-def run(dataset, run_final_args, recorded_path, out_dir, log=print):
+def run(dataset, run_final_args, recorded_path, out_dir, log=print, candidate=CANDIDATE):
     started = time.time()
     recorded = json.loads(Path(recorded_path).read_text(encoding="utf-8"))
     report, rows, choices = router.run_final(*run_final_args["args"], **run_final_args["kwargs"], log=log)
@@ -111,7 +111,8 @@ def run(dataset, run_final_args, recorded_path, out_dir, log=print):
     log(f"{dataset}: rerun reproduces the recorded final report (per-question hash and AllGold@5 of "
         f"{len(recorded['methods'])} methods)")
     methods, stats, choices = compare(rows, choices, report["final_documents"])
-    result = {"amendment": AMENDMENT, "dataset": dataset, "questions": len(rows),
+    require(report["candidate"] == candidate == recorded["candidate"], "topic model differs from the recorded report")
+    result = {"amendment": AMENDMENT, "dataset": dataset, "candidate": candidate, "questions": len(rows),
               "final_documents": report["final_documents"], "recorded_report_sha256": sha256_file(recorded_path),
               "recorded_allgold@5": checked, "methods": methods, "comparisons": stats,
               "seconds": round(time.time() - started, 1)}
@@ -128,7 +129,7 @@ def run(dataset, run_final_args, recorded_path, out_dir, log=print):
 
 
 def table(result):
-    lines = [f"{result['dataset']} ({result['questions']} questions, {result['final_documents']} passages)",
+    lines = [f"{result['dataset']} [{result['candidate']}] ({result['questions']} questions, {result['final_documents']} passages)",
              f"{'method':16s} {'avail%':>7s} {'AllGold@5':>9s} {'Recall@5':>8s} {'searched':>8s} "
              f"{'vs TAE-R (pt, 95% CI)':>28s} {'p':>9s}"]
     for m in ORDER:
@@ -145,6 +146,7 @@ def table(result):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", required=True)
+    p.add_argument("--candidate", default=CANDIDATE, help="topic model: H2 (primary) or K2 (k-means, no outliers)")
     p.add_argument("--replication-work-dir", type=Path)
     p.add_argument("--corpora-dir", type=Path)
     p.add_argument("--embeddings-dir", type=Path)
@@ -159,21 +161,21 @@ def main(argv=None):
         work = rep.Work(a.replication_work_dir)
         for stage in ("corpora", "embed", "topics", "validate", "final"):
             require(work.done(stage), f"replication stage {stage} is not complete")
-        model = work.dir("validate") / f"tae_r_router_{CANDIDATE}.joblib"
+        model = work.dir("validate") / f"tae_r_router_{a.candidate}.joblib"
         require(sha256_file(model) == work.record("validate")["router_model_sha256"], "saved predictor changed")
-        recorded = work.dir("final") / f"final_retrieval_{CANDIDATE}.json"
+        recorded = work.dir("final") / f"final_retrieval_{a.candidate}.json"
         require(sha256_file(recorded) == work.record("final")["report_sha256"], "recorded final report changed")
         args = {"args": (work.dir("corpora") / "corpora", work.dir("embed") / "embeddings",
-                         work.dir("topics") / "topics", work.dir("final") / "assign", CANDIDATE, model),
+                         work.dir("topics") / "topics", work.dir("final") / "assign", a.candidate, model),
                 "kwargs": {"frozen": work.frozen()}}
     else:
         need = (a.corpora_dir, a.embeddings_dir, a.topics_dir, a.final_dir, a.router_model, a.recorded_report)
         require(all(need), "give --replication-work-dir, or all of --corpora-dir --embeddings-dir --topics-dir "
                            "--final-dir --router-model --recorded-report")
         recorded = a.recorded_report
-        args = {"args": (a.corpora_dir, a.embeddings_dir, a.topics_dir, a.final_dir, CANDIDATE, a.router_model),
+        args = {"args": (a.corpora_dir, a.embeddings_dir, a.topics_dir, a.final_dir, a.candidate, a.router_model),
                 "kwargs": {}}
-    result = run(a.dataset, args, recorded, a.output_dir)
+    result = run(a.dataset, args, recorded, a.output_dir, candidate=a.candidate)
     print(table(result), flush=True)
     return 0
 
