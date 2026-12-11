@@ -11,7 +11,7 @@ AT-RAG~\cite{rezaei2024atrag} is a multi-step RAG system designed for such quest
 
 \section{Motivation}
 
-Limiting the search to one topic makes the search space smaller, which is the reason for using it. For a multi-hop question, however, the passages that are needed describe different entities, such as a film and a person. A topic model can easily put these two passages into different topics. When that happens, the filter removes one of them before any ranking is done. No ranking model, prompt or language model used later in the pipeline can recover a passage that was never searched.
+Limiting the search to one topic makes the search space smaller, which is the reason for using it. For a multi-hop question, however, the passages that are needed describe different entities, such as a film and a person. A topic model can easily put these two passages into different topics. When that happens, the filter removes one of them before any ranking is done. No ranking model can return a passage that was never searched. AT-RAG gives a rewritten query a new topic, so a later round of its loop may still reach the passage, but only if the rewrite happens to land in the right topic.
 
 The AT-RAG paper does not report how often this happens. Its evaluation scores the final answers with a GPT-4o judge, so the effect of the filter cannot be separated from the effect of the other parts of the system. In this project the effect was measured directly. On the 2WikiMultiHopQA test questions, the single-topic filter keeps all the needed passages searchable for only 31.5\% of the questions. For about two out of every three questions, some required evidence is lost at the very first step. This observation is the starting point of the work described in this report.
 
