@@ -408,9 +408,20 @@ def set_widths(tbl, mm):
             k += n
 
 
+FIXED_MM = {'Table 5.5:': [58, 24, 21, 21, 21], 'Table 5.6:': [54, 31, 31, 31]}   # natural tables Word squeezes
+
+
+def caption_before(tbl):
+    prev = tbl._tbl.getprevious()
+    return text_of(prev).strip() if prev is not None and prev.tag == qn('w:p') else ''
+
+
 for i, tbl in enumerate(d.tables):
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     widths = col_widths(SPECS[i][0] == 'x', SPECS[i][2])
+    for prefix, mm in FIXED_MM.items():
+        if caption_before(tbl).startswith(prefix):
+            widths = mm
     if widths:
         set_widths(tbl, widths)
     is_abbrev = i == 0
@@ -616,6 +627,16 @@ m.getparent().remove(m)
 # the two list headings must also be in the contents: add their bookmarks to toc (inserted after the
 # contents were built, so they are added here in document order before the abbreviations entry)
 
+# abstract: slightly tighter spacing so it stays on one page
+inside = False
+for p in body.iter(qn('w:p')):
+    t = text_of(p).strip()
+    if t == 'ABSTRACT':
+        inside = True; continue
+    if inside and (t == 'TABLE OF CONTENTS' or p.find('.//' + qn('w:pageBreakBefore')) is not None):
+        break
+    if inside:
+        docx.text.paragraph.Paragraph(p, d._body).paragraph_format.line_spacing = 1.35
 # ------------------------------------------------------------------ headings: bookmarks for the contents
 toc_entries = []          # (level, parts, bookmark)
 pending_chapter = None

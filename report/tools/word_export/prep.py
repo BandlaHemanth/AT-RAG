@@ -97,6 +97,7 @@ def convert_tables(s):
 def simplify(s):
     s = re.sub(r'(?<!\\)%.*', '', s)                                  # comments
     s = s.replace('\\phantom{-}', '')
+    s = s.replace('\\quad ', '\u2003')   # pandoc drops a number that follows \\quad
     s = s.replace('>{\\raggedright\\arraybackslash}', '')
     s = re.sub(r'\\makecell(\[[a-z]\])?\{([^{}]*)\}', lambda m: m.group(2).replace('\\\\', ' '), s)
     s = re.sub(r'\\cite[pt]?\{([^}]*)\}', lambda m: cite_text(m.group(1)), s)
@@ -161,6 +162,7 @@ def bibliography():
         text = text.replace('\\end{thebibliography}', '')
         text = re.sub(r'\\newblock\s*', ' ', text)
         text = re.sub(r'\{\\em\s+([^{}]*)\}', r'\\emph{\1}', text)
+        text = re.sub(r'\\nolinkurl\{([^}]*)\}', lambda m: m.group(1).replace('_', '\\_'), text)
         text = re.sub(r'\s+', ' ', text).strip()
         out.append(f'BIBITEM [{cites[key]}] {text}')
     return '\n\n'.join(out)
