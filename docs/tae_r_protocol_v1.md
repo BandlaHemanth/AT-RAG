@@ -1081,3 +1081,34 @@ First-retrieval AllGold@5, TAE-R vs original: +22.0 [+18.2, +26.0] (p = 1.6e-27)
 (p = 0.021), +0.3 [−1.0, +1.7] (p = 1.00). TAE-R's exact-match gain over the original is significant on all three
 datasets (with MiniLM it was significant on 2Wiki and HotpotQA only). Against no filter there is no significant
 exact-match difference on any dataset; the samples are too small to establish equivalence within ±1 point.
+
+## 26. Amendment v5.0: comparison with the filtering rules of other work (declared 11 December 2026, before any result)
+
+**Motivation.** The final results compare TAE-R with the original AT-RAG filter only. Published numbers of other
+methods cannot be placed beside ours: they use other datasets or subsets, other retrievers, other corpus sizes and
+other measures (for example Hits@10 on news articles, or QA accuracy on 100 questions). Instead, the restriction
+rule of each closely related method is applied inside our own setup, so every rule is tested on the same questions,
+paragraph pool, topic model and MiniLM ranking.
+
+**What stays frozen.** Topic models, topic labels, the saved TAE-R predictor and its thresholds, and every recorded
+method (strict, TAE-R, TAE-R-P1, unfiltered, oracle). The frozen final evaluation of sections 18 and 23 is rerun
+with `scripts/compare_other_filters.py`; before any new number is reported, the rerun must reproduce the recorded
+final report exactly (its per-question SHA-256 and the AllGold@5 of every recorded method), otherwise the script stops.
+
+**Baselines (no learned part, no tuning, settings fixed here):**
+- *MODE* (Anand, 2025; cluster-and-route with a fixed number of clusters m): search the m topics whose centres are
+  nearest to the question. m = 1 (route `P1_S1`) and m = 2 (route `P1_S2`), the two values that paper uses.
+- *Selective search with ReDDE resource selection* (Kulkarni and Callan, 2015; Si and Callan, 2003): topics are
+  ranked by the number of the 20 highest-ranked paragraphs of a whole-collection search that they hold (ReDDE with a
+  complete sample; ties by similarity mass, then topic id), and a fixed number of topics is searched: the first one
+  (route `R_S1`) and the first three (route `R_S3`, the same scope as TAE-R's widest route).
+- Multi-Meta-RAG (needs news metadata such as source and date) and Adaptive-RAG (chooses the number of retrieval
+  steps, not the search scope) cannot be applied as filters and are discussed in text only.
+
+**Measures and tests.** Gold availability (all gold paragraphs inside the searched topics), AllGold@5, Recall@5,
+AllGold@10 and searched share, top 5 with MiniLM. Paired bootstrap 95% CI (10,000 resamples, seed 42) and exact
+McNemar of every method against TAE-R and against strict. Run once per dataset (2WikiMultiHopQA H2, HotpotQA,
+MuSiQue) on the final test sets, CPU only. **Expectation recorded before the run:** fixed-scope rules that search one
+topic lose evidence like the original filter; fixed three-topic rules recover much of it but search a fixed scope for
+every question; TAE-R is expected to be at least as good as every baseline on AllGold@5. Whatever the result, it is
+reported as it comes out.

@@ -61,6 +61,19 @@ def softmax_entropy(scores, temperature=ENTROPY_TEMPERATURE):
     return float(-(p * np.log(p + 1e-12)).sum() / math.log(len(p))) if len(p) > 1 else 0.0
 
 
+def count_ranking(labels, sims):
+    """Topics ranked by how many probe documents they hold (count desc, then similarity mass desc, topic asc).
+
+    This is ReDDE resource selection when the sample is the whole collection: the estimated number of relevant
+    documents in a shard is the number of top-ranked sampled documents from it, scaled by shard size / sample size,
+    and that scale is 1 when every document is in the sample. Used only for the comparison baselines."""
+    count, mass = {}, {}
+    for label, sim in zip(labels.tolist(), sims.tolist()):
+        count[label] = count.get(label, 0) + 1
+        mass[label] = mass.get(label, 0.0) + max(sim, 0.0)
+    return sorted(count, key=lambda t: (-count[t], -mass[t], t))
+
+
 def topic_mass(labels, sims):
     """Similarity-weighted topic mass of a probe list, ranked (mass desc, topic asc)."""
     mass = {}
@@ -200,9 +213,13 @@ def question_rows(cand, inputs, corpus_ids=None):
         features, p1_topics, p2_topics = compute_features(q, label, strength, scores, order, cand["doc_labels"],
                                                           cand["centroid_ids"], cand["centroids"], cand["hdbscan"])
         gold_topics = sorted(set(cand["doc_labels"][gold].tolist()))
+        probe = order[:PROBE_M]
+        redde = count_ranking(cand["doc_labels"][probe], scores[probe])
         routes = {
             "unfiltered": None, "strict": [label], "oracle": gold_topics,
             "S1": p2_topics[:1], "S3": p2_topics[:3], "P1_S1": p1_topics[:1], "P1_S3": p1_topics[:3],
+            # Comparison baselines from other work (amendment v5.0); TAE-R never uses these routes.
+            "P1_S2": p1_topics[:2], "R_S1": redde[:1], "R_S3": redde[:3],
         }
         if cand["hdbscan"]:
             routes["tae_v1"] = None if label == -1 else [label]
