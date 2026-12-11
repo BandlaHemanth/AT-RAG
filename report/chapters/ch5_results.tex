@@ -222,14 +222,6 @@ The closest rule is selective search over the first three topics (Table~\ref{tab
 
 One limitation of the MODE comparison must be stated. In the main topic model (HDBSCAN), 55.66\% of the 2WikiMultiHopQA passages are in the outlier group, which has no centre, so a rule that chooses topics by their centres can never search them. MODE itself places every chunk in a cluster. To check whether this explains its low score, the same rules were run once more on 2WikiMultiHopQA with the $k$-means topic model (Section~\ref{sec:topicmodel}), in which every passage belongs to a topic. This check was added after the main result had been seen and was recorded in the protocol before it was run. With $k$-means, MODE reached 3.37\% (nearest topic) and 5.32\% (two nearest), the original filter 3.38\%, selective search over three topics 10.78\% and TAE-R 16.44\%. MODE therefore stays far below TAE-R with both topic models. Its low score comes from searching a fixed one or two topics, not from the outlier group.
 
-\section{Extensions That Did Not Help}
-
-Two further ideas were tested, each with its rules written down before the data was used.
-\begin{itemize}
-  \item \textbf{TAE-R+ (other topic signals).} Five other ways of using topic information, such as limiting how many passages may come from one topic, were tried on one half of the validation set. The best one was checked once on the other half and gained 0.43 points over unfiltered search, with an interval that included zero ($[-0.09, +0.96]$). The condition for running it on the test set was not met.
-  \item \textbf{TAE-R-H (second search hop).} A second search was added whose query combines the question with the best passage from the first search. On the test sets it gained 0.48 points on HotpotQA ($p=0.23$) and 0.61 points on MuSiQue ($p=0.34$), which is not significant. It helped bridge questions on HotpotQA ($+3.0$ points) but hurt comparison questions ($-9.4$ points).
-\end{itemize}
-
 \section{Discussion}
 
 The results show the same pattern on three datasets, with two topic models and two retrievers: AT-RAG's single-topic filter removes needed evidence for about two thirds of multi-hop questions, and this loss limits every later component. The AT-RAG authors expected that a wrong topic would lower precision. The measurements here show that, for multi-hop questions, the larger problem is the restriction to a single topic itself, since most questions have evidence in more than one topic even with the best topic model. The small store used in the original evaluation, built from the evaluated questions themselves, is unlikely to show this effect; a larger shared pool does.

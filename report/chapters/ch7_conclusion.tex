@@ -11,7 +11,7 @@ This project examined the single-topic filter of AT-RAG under a leakage-safe pro
   \item TAE-R is also better than the search rules of MODE and of selective search when they are applied in the same setting. The closest of them, selective search over three topics, is 0.4 to 1.5 points lower, because its fixed scope misses the evidence of 9 to 27 percentage points more of the questions.
   \item With a stronger retriever (E5 + BGE reranker) the gains grow to 23.2, 42.4 and 8.9 points in retrieval and 17.6, 12.3 and 5.7 points in exact match, all significant.
   \item The findings hold on three datasets, two types of topic model and two retrievers.
-  \item TAE-R does not beat unfiltered search, gives no speed benefit at this scale, and two extensions gave no significant gain.
+  \item TAE-R does not beat unfiltered search and gives no speed benefit at this scale.
 \end{enumerate}
 
 In short, a topic filter for multi-hop questions should decide per question how much of the collection to search, instead of always keeping a single topic.
