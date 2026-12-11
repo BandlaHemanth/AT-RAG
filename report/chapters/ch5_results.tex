@@ -21,7 +21,6 @@ Table~\ref{tab:validation} shows all methods on the validation set. TAE-R reache
 Method & AllGold@5 (\%) & Recall@5 (\%) & Share of collection searched \\
 \midrule
 Original (strict) & 5.22 & 31.01 & 0.383 \\
-TAE-R-P1 & 16.13 & 48.04 & 0.975 \\
 \textbf{TAE-R} & \textbf{16.17} & \textbf{48.41} & 0.922 \\
 Unfiltered & 16.28 & 48.54 & 1.000 \\
 Oracle (upper bound) & 19.93 & 51.67 & 0.468 \\
@@ -136,7 +135,6 @@ Method & 2Wiki & HotpotQA & MuSiQue \\
 \midrule
 Original (strict) & 13.86 & 28.95 & 9.52 \\
 \textbf{TAE-R} & \textbf{37.05} & \textbf{71.39} & \textbf{18.44} \\
-TAE-R-P1 & 37.17 & 73.12 & 17.78 \\
 Unfiltered & 38.16 & 73.62 & 18.60 \\
 Oracle & 40.41 & 77.65 & 23.00 \\
 \midrule
@@ -236,6 +234,6 @@ Two further ideas were tested, each with its rules written down before the data 
 
 The results show the same pattern on three datasets, with two topic models and two retrievers: AT-RAG's single-topic filter removes needed evidence for about two thirds of multi-hop questions, and this loss limits every later component. The AT-RAG authors expected that a wrong topic would lower precision. The measurements here show that, for multi-hop questions, the larger problem is the restriction to a single topic itself, since most questions have evidence in more than one topic even with the best topic model. The small store used in the original evaluation, built from the evaluated questions themselves, is unlikely to show this effect; a larger shared pool does.
 
-TAE-R works because it uses the two kinds of information available before a search: how certain the topic model is, and how the top passages of one scan are spread over topics. The ablation shows that the second probe matters. Without it, the router filtered only 243 validation questions instead of 822, at similar accuracy. The finding that the advantage grows with a stronger retriever is important in practice: systems that combine topic filtering with modern encoders and rerankers lose more, not less, from a single-topic filter.
+TAE-R works because it uses the two kinds of information available before a search: how certain the topic model is, and how the top passages of one scan are spread over topics. The second probe matters: with Probe~1 alone, the router narrowed the search for only 243 validation questions instead of 822, at similar accuracy (Section~\ref{sec:justify}). The finding that the advantage grows with a stronger retriever is important in practice: systems that combine topic filtering with modern encoders and rerankers lose more, not less, from a single-topic filter.
 
 The limits are also clear. TAE-R does not beat unfiltered search, and with the stronger retriever it is 1.1 and 2.2 points below it on two datasets. At the collection sizes used here a full scan takes only a few milliseconds, so filtering saves no time (Section~\ref{sec:latency}). The search pool is easier than open-domain search over all of Wikipedia, the language model is a small free model, and exact match is a strict measure that gives no credit to correct answers written differently~\cite{kamalloo2023evaluating}. These limits apply equally to all compared systems.

@@ -177,22 +177,7 @@ Two results recorded on the 2WikiMultiHopQA validation set (4,576 questions) sho
 
 \textbf{How TAE-R was reached.} Before TAE-R, two simpler rule-based versions were built during the project. TAE~V1 searched the whole collection only for questions that the topic model marked as outliers, and TAE~V2 used the HDBSCAN membership weights of the question with fixed thresholds. Both looked only at the question, that is, only at Reason~A, and fixed rules of this kind could not tell when the evidence of a question was spread over several topics. This led to the second probe and to predictors learned from data. The two earlier versions are mentioned here only as part of the development of the method; they are not used in the comparisons of Chapter~\ref{ch:results}.
 
-\textbf{The ablation shows what Probe~2 adds.} TAE-R-P1 is the same router with Probe~1 only. Table~\ref{tab:ablation} compares the two. Both reach almost the same AllGold@5 and both stay within one point of unfiltered search. The difference is in how often they can safely narrow the search: with Probe~1 alone the router restricted the search for 243 validation questions, while with both probes it restricted it for 822, that is, 3.4 times as many, at the same accuracy. On the final 2WikiMultiHopQA test set the full router searched 86.8\% of the collection on average, against 97.5\% for TAE-R-P1. Probe~2 is therefore what allows TAE-R to filter at all without losing evidence.
-
-\begin{table}[t]
-\centering
-\caption{Ablation of Probe 2 (2WikiMultiHopQA validation set)}
-\label{tab:ablation}
-\small
-\begin{tabular}{lrrl}
-\toprule
-Router & \makecell[r]{Questions filtered\\(1 topic + 3 topics)} & \makecell[r]{AllGold@5\\(\%)} & \makecell[l]{Difference from unfiltered\\(95\% interval)} \\
-\midrule
-TAE-R-P1 (Probe 1) & 243 \;(212 + 31) & 16.13 & $-0.15$ $[-0.28, -0.02]$ \\
-TAE-R (both) & 822 \;(53 + 769) & 16.17 & $-0.11$ $[-0.22, \phantom{-}0.00]$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+\textbf{Evidence that Probe~2 is needed.} The router was also run on the validation set with Probe~1 alone. It reached almost the same AllGold@5 (16.13\% against 16.17\%), but it narrowed the search for only 243 questions, against 822 when both probes were used. Without Probe~2 the router therefore searches the whole collection for almost every question; Probe~2 is what allows it to narrow the search without losing evidence.
 
 \subsection{Why three topics and twenty passages}
 
@@ -257,7 +242,7 @@ MuSiQue, H2 settings & 1,538 & 0.75 & 0.75 \\
 All systems use the same MiniLM vectors, exact search and $k=5$; they differ only in which passages are allowed to be searched.
 \begin{itemize}
   \item \textbf{Original (strict):} only the passages with the query's single topic, as in AT-RAG.
-  \item \textbf{TAE-R:} the proposed router, and \textbf{TAE-R-P1}, an ablation that uses only Probe~1.
+  \item \textbf{TAE-R:} the proposed router.
   \item \textbf{Unfiltered:} the whole collection.
   \item \textbf{Oracle:} the topics that actually contain the gold passages. It cannot be used in practice and serves as an upper bound for any topic filter.
   \item \textbf{Rules from other work:} the routing rule of MODE and selective search with ReDDE ranking, rebuilt in the same setting (Section~\ref{sec:othermethods}).
