@@ -33,7 +33,7 @@ The objectives of the project are:
 \begin{enumerate}
   \item To reproduce the released AT-RAG system and measure how much evidence its single-topic filter removes before ranking.
   \item To design TAE-R (Topic Adequacy Evaluation Router), which predicts whether one topic or three topics are enough for a question and otherwise searches the whole collection.
-  \item To compare TAE-R with the original filter, with unfiltered search and with an oracle filter under a leakage-safe protocol, using each test set only once.
+  \item To compare TAE-R with the original filter, with the search rules of other topic- and cluster-based methods, with unfiltered search and with an oracle filter under a leakage-safe protocol, using each test set only once.
   \item To check whether the results hold on two more datasets, with a second topic model and with a stronger retriever.
   \item To measure the effect of the filter on the accuracy of the final answers produced by the full AT-RAG loop.
 \end{enumerate}

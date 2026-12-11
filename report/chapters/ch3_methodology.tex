@@ -40,6 +40,7 @@ Two passage collections are kept strictly apart.
 \textbf{Search pools.} The final search pool of a dataset contains every passage of every final test question, both gold and distracting passages, without looking at the gold labels: 56,680 passages for 2WikiMultiHopQA, 66,609 for HotpotQA and 21,100 for MuSiQue. These passages receive topic labels from the already-fitted model; the model is never refitted on them. All the questions of a dataset search the same pool, which is about ten times larger than the store used in the released AT-RAG code.
 
 \section{Topic Model}
+\label{sec:topicmodel}
 
 BERTopic~\cite{grootendorst2022bertopic}, the topic model of AT-RAG, reduces the passage vectors with UMAP~\cite{mcinnes2018umap} and clusters them with HDBSCAN~\cite{campello2013hdbscan,mcinnes2017hdbscan}. HDBSCAN finds dense groups of points without being told their number, marks points in sparse regions as outliers (topic $-1$), and can give a new point a membership strength between 0 and 1. Spherical $k$-means~\cite{dhillon2001spherical} is a simpler alternative that puts every point into the cluster with the most similar centre and has no outlier group. Five candidate topic models were fixed in advance: three HDBSCAN models on a shared UMAP projection (the BERTopic approach) and two spherical $k$-means models with 100 and 300 clusters. To avoid favouring TAE-R, the model was chosen by the AllGold@5 of the \emph{original} filter on the validation set, among models searching at most half of the collection, with close cases decided by Recall@5 and then by cost. The chosen model, called H2, has 315 topics plus an outlier group. The 300-cluster $k$-means model (K2) was kept as a second model for checking robustness.
 
@@ -259,8 +260,9 @@ All systems use the same MiniLM vectors, exact search and $k=5$; they differ onl
   \item \textbf{TAE-R:} the proposed router, and \textbf{TAE-R-P1}, an ablation that uses only Probe~1.
   \item \textbf{Unfiltered:} the whole collection.
   \item \textbf{Oracle:} the topics that actually contain the gold passages. It cannot be used in practice and serves as an upper bound for any topic filter.
+  \item \textbf{Rules from other work:} the routing rule of MODE and selective search with ReDDE ranking, rebuilt in the same setting (Section~\ref{sec:othermethods}).
 \end{itemize}
-The method is compared with the original AT-RAG filter; unfiltered search and the oracle serve as reference points. The earlier rule-based versions TAE~V1 and TAE~V2 (Section~\ref{sec:justify}) are not part of the comparison.
+The method is compared with the original AT-RAG filter and with the rules taken from other work; unfiltered search and the oracle serve as reference points. The earlier rule-based versions TAE~V1 and TAE~V2 (Section~\ref{sec:justify}) are not part of the comparison.
 
 \section{Evaluation Measures}
 

@@ -4,6 +4,7 @@ Every number below is copied from the protocol section named next to it; nothing
 Usage: python scripts/make_thesis_figures.py thesis/figures
 """
 import sys
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 import matplotlib
@@ -154,10 +155,33 @@ def em_bars(out):
     save(fig, out, "em_bars")
 
 
+def other_filters(out):
+    # Section 26 (amendment v5.0, H2): final AllGold@5 of the filtering rules of other work, same setting.
+    series = [("Original AT-RAG", [7.08, 16.44, 6.16], ORANGE, "none"),
+              ("MODE, nearest topic", [2.10, 7.63, 3.08], "#D9D9D9", "none"),
+              ("MODE, two nearest", [2.96, 9.54, 3.85], "#A6A6A6", "none"),
+              ("Selective search, top 1", [8.29, 18.55, 7.10], "#E3B5CF", "none"),
+              ("Selective search, top 3", [15.35, 33.33, 9.85], "#B5528A", "none"),
+              ("TAE-R", [16.52, 34.83, 10.29], BLUE, "none"),
+              ("Unfiltered search", [16.65, 35.03, 10.29], "white", DARK)]
+    fig, ax = plt.subplots(figsize=(6.3, 3.0))
+    x = np.arange(3)
+    w = 0.118
+    for i, (label, vals, c, edge) in enumerate(series):
+        bars = ax.bar(x + (i - 3) * w, vals, w, label=label, color=c, edgecolor=edge, linewidth=0.7)
+        for b, val in zip(bars, vals):
+            label = str(Decimal(str(val)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))  # 15.35 -> 15.4
+            ax.text(b.get_x() + b.get_width() / 2, val + 0.6, label, ha="center", fontsize=5.6)
+    ax.set_xticks(x, DATASETS)
+    ax.set_ylabel("AllGold@5 (%)")
+    ax.set_ylim(0, 46)
+    ax.legend(ncol=3, fontsize=7, loc="upper left")
+    save(fig, out, "other_filters")
+
 def main(out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    for f in (gold_availability, final_allgold, cost_accuracy, by_type, backbone_bars, em_bars):
+    for f in (gold_availability, final_allgold, cost_accuracy, by_type, backbone_bars, em_bars, other_filters):
         f(out)
         print("wrote", f.__name__)
 

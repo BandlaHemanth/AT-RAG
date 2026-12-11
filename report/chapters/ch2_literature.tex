@@ -59,7 +59,7 @@ MODE~\cite{anand2025mode} replaces search over individual passages with routing 
 
 \textbf{Where it falls short.} The gains did not carry over to SQuAD, where standard RAG was more accurate in most settings. Routing to two clusters instead of one gave mixed results, lowering accuracy in some settings and raising it in others. The number of clusters is a fixed setting rather than a decision made for each query, the evaluation is small, and the paper does not report how often the chosen cluster misses the passage that is needed. The authors present MODE as a method for small and medium collections with a clear topical structure.
 
-\textbf{Relation to this project.} MODE faces the same trade-off that this project studies: a narrow search can remove distracting text but may also remove the evidence. TAE-R makes this choice for each question, using predictors trained to estimate whether one or three topics will still hold all the evidence, and it is evaluated on shared pools of 21,000 to 67,000 passages.
+\textbf{Relation to this project.} MODE faces the same trade-off that this project studies: a narrow search can remove distracting text but may also remove the evidence. TAE-R makes this choice for each question, using predictors trained to estimate whether one or three topics will still hold all the evidence, and it is evaluated on shared pools of 21,000 to 67,000 passages. Section~\ref{sec:othermethods} applies the routing rule of MODE in the setting of this project.
 
 \section{Choosing the Retrieval Strategy per Question}
 \label{sec:adaptiverag}
@@ -81,7 +81,7 @@ Long before RAG, information retrieval research asked whether a search engine ne
 
 \textbf{Where it falls short.} These results were obtained for ordinary single-hop web queries, where the relevant documents for a query tend to be about one subject and therefore fall in the same few shards. The evaluation measured the quality of the top-ranked results, and the number of shards to search was usually set by a cut-off rather than by asking whether the chosen shards are sufficient for the query.
 
-\textbf{Relation to this project.} The topic filter of AT-RAG is a form of selective search that always picks exactly one shard. TAE-R borrows two ideas from this line of work and from query performance prediction~\cite{carmel2010difficulty}: estimating where the relevant material lies from the top results of one scan, and predicting from cheap signals whether a search will succeed. It applies them to multi-hop questions, where the needed passages are about different entities and may sit in different topics.
+\textbf{Relation to this project.} The topic filter of AT-RAG is a form of selective search that always picks exactly one shard. TAE-R borrows two ideas from this line of work and from query performance prediction~\cite{carmel2010difficulty}: estimating where the relevant material lies from the top results of one scan, and predicting from cheap signals whether a search will succeed. It applies them to multi-hop questions, where the needed passages are about different entities and may sit in different topics. Section~\ref{sec:othermethods} also tests selective search with a fixed number of topics in the same setting.
 
 \section{Summary and Research Gap}
 \label{sec:gap}
