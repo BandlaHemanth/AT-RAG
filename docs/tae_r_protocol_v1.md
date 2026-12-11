@@ -1112,3 +1112,55 @@ MuSiQue) on the final test sets, CPU only. **Expectation recorded before the run
 topic lose evidence like the original filter; fixed three-topic rules recover much of it but search a fixed scope for
 every question; TAE-R is expected to be at least as good as every baseline on AllGold@5. Whatever the result, it is
 reported as it comes out.
+
+### Comparison results (run once; Kaggle notebook, CPU, commit `4f37315`, 11 December 2026)
+
+The rerun reproduced the recorded final report exactly on all three datasets (per-question SHA-256 and AllGold@5 of
+all 8 recorded methods), so the numbers below share one evaluation with sections 18 and 23. Archive
+`comparison_results.tgz` SHA-256 `cabf6014eadcae1755bc43f1866ea5fa1a6b1be96771134070dc257e8d60730b`.
+Columns: gold availability %, AllGold@5 %, Recall@5 %, searched share; difference to TAE-R in AllGold@5 points
+(paired bootstrap 95% CI) and exact McNemar p.
+
+| 2WikiMultiHopQA (11,976 q, 56,680 p) | Avail. | AllGold@5 | Recall@5 | Searched | vs TAE-R | p |
+|---|---:|---:|---:|---:|---|---:|
+| Strict (original AT-RAG) | 31.50 | 7.08 | 30.83 | 0.373 | -9.44 [-10.03, -8.87] | 3.6e-247 |
+| MODE m=1 | 8.60 | 2.10 | 12.84 | 0.029 | -14.43 [-15.09, -13.78] | <1e-300 |
+| MODE m=2 | 13.74 | 2.96 | 17.56 | 0.064 | -13.56 [-14.21, -12.92] | <1e-300 |
+| Selective search top 1 | 35.87 | 8.29 | 33.65 | 0.413 | -8.23 [-8.80, -7.67] | 3.6e-201 |
+| Selective search top 3 | 69.37 | 15.35 | 46.71 | 0.564 | -1.18 [-1.42, -0.95] | 1.3e-24 |
+| **TAE-R** | 96.44 | 16.52 | 48.72 | 0.868 | | |
+| Unfiltered | 100.00 | 16.65 | 48.88 | 1.000 | +0.13 [+0.03, +0.23] | 0.017 |
+| Oracle | 100.00 | 20.87 | 52.24 | 0.453 | +4.34 [+3.97, +4.71] | 5.8e-157 |
+
+| HotpotQA (6,805 q, 66,609 p) | Avail. | AllGold@5 | Recall@5 | Searched | vs TAE-R | p |
+|---|---:|---:|---:|---:|---|---:|
+| Strict (original AT-RAG) | 36.22 | 16.44 | 39.85 | 0.283 | -18.38 [-19.41, -17.38] | 7.8e-288 |
+| MODE m=1 | 13.27 | 7.63 | 20.90 | 0.013 | -27.20 [-28.32, -26.11] | <1e-300 |
+| MODE m=2 | 18.47 | 9.54 | 25.53 | 0.026 | -25.29 [-26.38, -24.22] | <1e-300 |
+| Selective search top 1 | 41.82 | 18.55 | 43.96 | 0.345 | -16.28 [-17.27, -15.34] | 3.9e-242 |
+| Selective search top 3 | 85.20 | 33.33 | 60.65 | 0.528 | -1.50 [-1.85, -1.18] | 2.3e-19 |
+| **TAE-R** | 94.67 | 34.83 | 62.26 | 0.693 | | |
+| Unfiltered | 100.00 | 35.03 | 62.42 | 1.000 | +0.21 [+0.09, +0.34] | 0.0026 |
+| Oracle | 100.00 | 40.22 | 66.09 | 0.393 | +5.39 [+4.86, +5.94] | 6.7e-111 |
+
+| MuSiQue (1,817 q, 21,100 p) | Avail. | AllGold@5 | Recall@5 | Searched | vs TAE-R | p |
+|---|---:|---:|---:|---:|---|---:|
+| Strict (original AT-RAG) | 30.21 | 6.16 | 26.62 | 0.275 | -4.13 [-5.28, -3.03] | 2.3e-13 |
+| MODE m=1 | 12.44 | 3.08 | 14.04 | 0.036 | -7.21 [-8.48, -5.94] | 2.3e-31 |
+| MODE m=2 | 17.94 | 3.85 | 18.06 | 0.073 | -6.44 [-7.65, -5.23] | 5.7e-27 |
+| Selective search top 1 | 33.68 | 7.10 | 29.88 | 0.318 | -3.19 [-4.29, -2.15] | 4.3e-09 |
+| Selective search top 3 | 72.87 | 9.85 | 38.73 | 0.493 | -0.44 [-0.83, -0.11] | 0.021 |
+| **TAE-R** | 92.85 | 10.29 | 39.85 | 0.734 | | |
+| Unfiltered | 100.00 | 10.29 | 40.00 | 1.000 | +0.00 [+0.00, +0.00] | 1 |
+| Oracle | 100.00 | 12.49 | 43.04 | 0.402 | +2.20 [+1.54, +2.86] | 1.8e-12 |
+
+**Reading.** As expected, TAE-R is better than every baseline on AllGold@5 on all three datasets (all CIs exclude 0).
+The closest is selective search with three topics (-1.18, -1.50 and -0.44 points), which searches less of the pool
+(0.56/0.53/0.49 against 0.87/0.69/0.73) but loses gold availability for 27, 9 and 20 points more of the questions.
+Fixed one-topic rules (strict, MODE m=1, selective top 1) all lose most of the evidence.
+
+**Caveat recorded with the result (not a change of the rule).** The MODE rule chooses among topic centres, and the
+HDBSCAN outlier group has no centre (`topic_centroids` uses labels >= 0 only), so passages labelled as outliers
+(55.66% of the 2WikiMultiHopQA final corpus under H2) can never be searched by it. This explains most of its very low
+searched share and availability. MODE's own paper clusters every chunk, so its result here is a lower bound for that
+method in a topic model with an outlier group; a model without outliers (K2, k-means) would be the fairer setting.
