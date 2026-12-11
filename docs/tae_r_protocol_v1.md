@@ -1178,3 +1178,27 @@ not built for the HotpotQA and MuSiQue replications). Same baselines and fixed s
 selective search top 1, top 3 from the 20-passage scan), same measures and tests, the saved K2 predictor
 (`37c30a3e…`), and the same reproduction check against the recorded `final_retrieval_K2.json` (`5b4fd440…`). Nothing
 is tuned. The result is reported as it comes out, whichever way it goes.
+
+### K2 result (run once; Kaggle notebook, CPU, commit `d6f6629`, 11 December 2026)
+
+The rerun reproduced the recorded `final_retrieval_K2.json` exactly (per-question SHA-256 and AllGold@5 of all 6
+recorded methods). Archive `comparison_k2_results.tgz` SHA-256
+`b7d7e323180970b249c2aba4e9bf55b571751cbe13b098802c420bf2b0e94640`. Logs of both comparison runs are kept in
+`docs/comparison_other_filters/`.
+
+| 2WikiMultiHopQA, K2 (11,976 q, 56,680 p) | Avail. | AllGold@5 | Recall@5 | Searched | vs TAE-R (K2) | p |
+|---|---:|---:|---:|---:|---|---:|
+| Strict (original AT-RAG) | 9.86 | 3.38 | 16.61 | 0.008 | -13.06 [-13.70, -12.42] | <1e-300 |
+| MODE m=1 | 9.85 | 3.37 | 16.60 | 0.008 | -13.07 [-13.71, -12.44] | <1e-300 |
+| MODE m=2 | 17.43 | 5.32 | 23.19 | 0.015 | -11.12 [-11.72, -10.53] | <1e-300 |
+| Selective search top 1 | 13.08 | 4.53 | 21.39 | 0.010 | -11.92 [-12.53, -11.29] | <1e-300 |
+| Selective search top 3 | 32.69 | 10.78 | 36.57 | 0.025 | -5.66 [-6.14, -5.19] | 1.6e-137 |
+| **TAE-R (K2)** | 96.26 | 16.44 | 48.73 | 0.823 | | |
+| Unfiltered | 100.00 | 16.65 | 48.88 | 1.000 | +0.21 [+0.10, +0.32] | 0.00017 |
+| Oracle | 100.00 | 26.77 | 57.02 | 0.016 | +10.33 [+9.78, +10.88] | <1e-300 |
+
+**Reading.** With every passage in a topic, MODE is still far below TAE-R (-13.07 and -11.12 points). MODE m=1 almost
+equals the original filter, as expected: with k-means a question's own label is in nearly every case its nearest
+topic centre. So the section-26 MODE result is not only an effect of the outlier group; a fixed one- or two-topic
+scope loses most of the evidence of multi-hop questions under both topic models. TAE-R stays better than every
+baseline under K2 as under H2.

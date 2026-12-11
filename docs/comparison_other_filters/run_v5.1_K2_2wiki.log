@@ -1,0 +1,20 @@
+--dataset 2wikimultihopqa_K2 --candidate K2 --corpora-dir /kaggle/input/datasets/bandlahemanth/tae-r-frozen-artifacts-v1/tae_r_corpora_v1_run01 --embeddings-dir /kaggle/input/datasets/bandlahemanth/tae-r-embeddings-v1 --topics-dir /kaggle/input/datasets/bandlahemanth/tae-r-topics-v1 --final-dir /kaggle/input/datasets/bandlahemanth/tae-r-final-v1/topics_final --router-model /kaggle/input/datasets/bandlahemanth/tae-r-results-v1/tae_r_router_K2_v1.joblib --recorded-report /kaggle/input/datasets/bandlahemanth/tae-r-final-v1/final_retrieval_K2.json
+$ cd AT-RAG && git pull -q && git log --oneline -1
+d6f6629 Amendment v5.1: MODE fairness check on the k-means topic model K2
+$ pip -q install umap-learn==0.5.12 hdbscan==0.8.44 2>&1 | grep -v 'requires' | tail -2
+$ /usr/bin/python3 AT-RAG/scripts/compare_other_filters.py --dataset 2wikimultihopqa_K2 --candidate K2 [inputs as above] --output-dir /kaggle/working/comparison_k2 2>&1 | tee /kaggle/working/comparison_2wikimultihopqa_K2.log
+K2: 11976 final_eval questions, 56680 final documents
+2wikimultihopqa_K2: rerun reproduces the recorded final report (per-question hash and AllGold@5 of 6 methods)
+2wikimultihopqa_K2 [K2] (11976 questions, 56680 passages)
+method            avail% AllGold@5 Recall@5 searched        vs TAE-R (pt, 95% CI)         p
+strict              9.86      3.38    16.61    0.008      -13.06 [-13.70, -12.42]         0
+mode_m1             9.85      3.37    16.60    0.008      -13.07 [-13.71, -12.44]         0
+mode_m2            17.43      5.32    23.19    0.015      -11.12 [-11.72, -10.53]         0
+selective_top1     13.08      4.53    21.39    0.010      -11.92 [-12.53, -11.29]         0
+selective_top3     32.69     10.78    36.57    0.025         -5.66 [-6.14, -5.19]  1.6e-137
+tae_r              96.26     16.44    48.73    0.823                                       
+unfiltered        100.00     16.65    48.88    1.000         +0.21 [+0.10, +0.32]   0.00017
+oracle            100.00     26.77    57.02    0.016       +10.33 [+9.78, +10.88]         0
+$ cd /kaggle/working && tar czf comparison_k2_results.tgz comparison_k2 comparison_2wikimultihopqa_K2.log && sha256sum comparison_k2_results.tgz
+b7d7e323180970b249c2aba4e9bf55b571751cbe13b098802c420bf2b0e94640  comparison_k2_results.tgz
+all done

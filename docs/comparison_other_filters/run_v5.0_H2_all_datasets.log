@@ -1,0 +1,49 @@
+('2wikimultihopqa', '--corpora-dir /kaggle/input/datasets/bandlahemanth/tae-r-frozen-artifacts-v1/tae_r_corpora_v1_run01 --embeddings-dir /kaggle/input/datasets/bandlahemanth/tae-r-embeddings-v1 --topics-dir /kaggle/input/datasets/bandlahemanth/tae-r-topics-v1 --final-dir /kaggle/input/datasets/bandlahemanth/tae-r-final-v1/topics_final --router-model /kaggle/input/datasets/bandlahemanth/tae-r-results-v1/tae_r_router_H2_v1.joblib --recorded-report /kaggle/input/datasets/bandlahemanth/tae-r-final-v1/final_retrieval_H2.json')
+('hotpotqa', '--replication-work-dir /kaggle/input/datasets/bandlahemanth/tae-r-rep-hotpotqa-v1')
+('musique', '--replication-work-dir /kaggle/input/datasets/bandlahemanth/tae-r-rep-musique-v1')
+$ git clone -q -b thesis/tae-r https://github.com/BandlaHemanth/AT-RAG.git
+$ cd AT-RAG && git log --oneline -1
+4f37315 Amendment v5.0: compare TAE-R with the filtering rules of other work
+$ pip -q install umap-learn==0.5.12 hdbscan==0.8.44 2>&1 | grep -v 'requires' | tail -2
+$ /usr/bin/python3 AT-RAG/scripts/compare_other_filters.py --dataset 2wikimultihopqa --corpora-dir /kaggle/input/datasets/bandlahemanth/tae-r-frozen-artifacts-v1/tae_r_corpora_v1_run01 --embeddings-dir /kaggle/input/datasets/bandlahemanth/tae-r-embeddings-v1 --topics-dir /kaggle/input/datasets/bandlahemanth/tae-r-topics-v1 --final-dir /kaggle/input/datasets/bandlahemanth/tae-r-final-v1/topics_final --router-model /kaggle/input/datasets/bandlahemanth/tae-r-results-v1/tae_r_router_H2_v1.joblib --recorded-report /kaggle/input/datasets/bandlahemanth/tae-r-final-v1/final_retrieval_H2.json --output-dir /kaggle/working/comparison 2>&1 | tee /kaggle/working/comparison_2wikimultihopqa.log
+H2: 11976 final_eval questions, 56680 final documents
+2wikimultihopqa: rerun reproduces the recorded final report (per-question hash and AllGold@5 of 8 methods)
+2wikimultihopqa (11976 questions, 56680 passages)
+method            avail% AllGold@5 Recall@5 searched        vs TAE-R (pt, 95% CI)         p
+strict             31.50      7.08    30.83    0.373        -9.44 [-10.03, -8.87]  3.6e-247
+mode_m1             8.60      2.10    12.84    0.029      -14.43 [-15.09, -13.78]         0
+mode_m2            13.74      2.96    17.56    0.064      -13.56 [-14.21, -12.92]         0
+selective_top1     35.87      8.29    33.65    0.413         -8.23 [-8.80, -7.67]  3.6e-201
+selective_top3     69.37     15.35    46.71    0.564         -1.18 [-1.42, -0.95]   1.3e-24
+tae_r              96.44     16.52    48.72    0.868                                       
+unfiltered        100.00     16.65    48.88    1.000         +0.13 [+0.03, +0.23]     0.017
+oracle            100.00     20.87    52.24    0.453         +4.34 [+3.97, +4.71]  5.8e-157
+$ /usr/bin/python3 AT-RAG/scripts/compare_other_filters.py --dataset hotpotqa --replication-work-dir /kaggle/input/datasets/bandlahemanth/tae-r-rep-hotpotqa-v1 --output-dir /kaggle/working/comparison 2>&1 | tee /kaggle/working/comparison_hotpotqa.log
+H2: 6805 final_eval questions, 66609 final documents
+hotpotqa: rerun reproduces the recorded final report (per-question hash and AllGold@5 of 8 methods)
+hotpotqa (6805 questions, 66609 passages)
+method            avail% AllGold@5 Recall@5 searched        vs TAE-R (pt, 95% CI)         p
+strict             36.22     16.44    39.85    0.283      -18.38 [-19.41, -17.38]  7.8e-288
+mode_m1            13.27      7.63    20.90    0.013      -27.20 [-28.32, -26.11]         0
+mode_m2            18.47      9.54    25.53    0.026      -25.29 [-26.38, -24.22]         0
+selective_top1     41.82     18.55    43.96    0.345      -16.28 [-17.27, -15.34]  3.9e-242
+selective_top3     85.20     33.33    60.65    0.528         -1.50 [-1.85, -1.18]   2.3e-19
+tae_r              94.67     34.83    62.26    0.693                                       
+unfiltered        100.00     35.03    62.42    1.000         +0.21 [+0.09, +0.34]    0.0026
+oracle            100.00     40.22    66.09    0.393         +5.39 [+4.86, +5.94]  6.7e-111
+$ /usr/bin/python3 AT-RAG/scripts/compare_other_filters.py --dataset musique --replication-work-dir /kaggle/input/datasets/bandlahemanth/tae-r-rep-musique-v1 --output-dir /kaggle/working/comparison 2>&1 | tee /kaggle/working/comparison_musique.log
+H2: 1817 final_eval questions, 21100 final documents
+musique: rerun reproduces the recorded final report (per-question hash and AllGold@5 of 8 methods)
+musique (1817 questions, 21100 passages)
+method            avail% AllGold@5 Recall@5 searched        vs TAE-R (pt, 95% CI)         p
+strict             30.21      6.16    26.62    0.275         -4.13 [-5.28, -3.03]   2.3e-13
+mode_m1            12.44      3.08    14.04    0.036         -7.21 [-8.48, -5.94]   2.3e-31
+mode_m2            17.94      3.85    18.06    0.073         -6.44 [-7.65, -5.23]   5.7e-27
+selective_top1     33.68      7.10    29.88    0.318         -3.19 [-4.29, -2.15]   4.3e-09
+selective_top3     72.87      9.85    38.73    0.493         -0.44 [-0.83, -0.11]     0.021
+tae_r              92.85     10.29    39.85    0.734                                       
+unfiltered        100.00     10.29    40.00    1.000         +0.00 [+0.00, +0.00]         1
+oracle            100.00     12.49    43.04    0.402         +2.20 [+1.54, +2.86]   1.8e-12
+$ cd /kaggle/working && tar czf comparison_results.tgz comparison comparison_*.log && sha256sum comparison_results.tgz
+cabf6014eadcae1755bc43f1866ea5fa1a6b1be96771134070dc257e8d60730b  comparison_results.tgz
+all done
