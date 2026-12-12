@@ -16,12 +16,27 @@ This project examined the single-topic filter of AT-RAG under a leakage-safe pro
 
 In short, a topic filter for multi-hop questions should decide per question how much of the collection to search, instead of always keeping a single topic.
 
-\section{Future Scope}
+\section{Limitations}
+\label{sec:limitations}
 
-The results of this project point to three directions in which the work can be extended. Each of them follows from a limitation that was measured in Chapter~\ref{ch:results}.
+The results above hold within the following limits.
 
 \begin{enumerate}
-  \item \textbf{Larger collections.} The search pools used here contain between 21,100 and 66,609 passages. At this size, an exact scan of the whole pool takes less than 8~ms per question, so topic filtering does not save any time, and TAE-R was judged only on whether it keeps the evidence. In open-domain settings, where a system searches millions of passages, a full scan becomes expensive and restricting the search can reduce the cost considerably, as selective search has shown for large text collections~\cite{kulkarni2015selective}. A natural next step is to evaluate TAE-R on such a collection, possibly with an approximate nearest-neighbour index, and to measure both its accuracy and the time it saves compared with searching everything.
+  \item \textbf{No gain over unfiltered search.} TAE-R stays close to searching the whole collection but does not beat it. With the stronger retriever it is 1.1 and 2.2 points below unfiltered search on 2WikiMultiHopQA and HotpotQA (Section~\ref{sec:strongret}).
+  \item \textbf{No saving in time at this scale.} In the timing test (Section~\ref{sec:latency}) a full scan took less than 8~ms per question, and TAE-R took about 8~ms longer than unfiltered search because it runs its probes first. Restricting the search therefore does not make the system faster here, although the extra time is negligible next to the 16 to 24 seconds of the language model.
+  \item \textbf{Labelled training questions are needed.} The two predictors learn from questions whose gold passages are known, and a separate router was trained for each dataset. Using TAE-R on a new collection therefore requires a set of such questions first.
+  \item \textbf{Smaller and easier search pools than open-domain search.} Each pool contains the passages of the test questions, both gold and distracting ones. Searching all of Wikipedia would be harder.
+  \item \textbf{Answer quality measured on subsets with a small model.} Because the full AT-RAG loop is slow, it was run on 500, 300 and 300 test questions with the free Qwen2.5-7B model (Table~\ref{tab:em}). On subsets of this size small differences are uncertain; the gain of 1.0 point on MuSiQue with MiniLM is not significant. Exact match also gives no credit to correct answers written differently~\cite{kamalloo2023evaluating}.
+  \item \textbf{The comparison with MODE.} In the main topic model, 55.66\% of the 2WikiMultiHopQA passages have no topic centre, so MODE's rule cannot reach them. The check with the $k$-means model, which removes this problem, was added after the main result had been seen (Section~\ref{sec:othermethods}).
+  \item \textbf{Room left for improvement.} The oracle filter is still 4.4, 5.4 and 2.2 points above TAE-R in AllGold@5 (Table~\ref{tab:othermethods}), so better routing decisions are possible.
+\end{enumerate}
+
+\section{Future Scope}
+
+The work can be extended in three directions, each of which addresses one of the limitations above.
+
+\begin{enumerate}
+  \item \textbf{Larger collections.} The search pools used here contain between 21,100 and 66,609 passages. At this size, an exact scan took less than 8~ms per question in the timing test, so topic filtering does not save any time, and TAE-R was judged only on whether it keeps the evidence. In open-domain settings, where a system searches millions of passages, a full scan becomes expensive and restricting the search can reduce the cost considerably, as selective search has shown for large text collections~\cite{kulkarni2015selective}. A natural next step is to evaluate TAE-R on such a collection, possibly with an approximate nearest-neighbour index, and to measure both its accuracy and the time it saves compared with searching everything.
 
   \item \textbf{Using the oracle headroom.} An oracle filter that keeps exactly the topics containing the gold passages is better than unfiltered search by 4.22, 5.19 and 2.20 points of AllGold@5 on 2WikiMultiHopQA, HotpotQA and MuSiQue. On 2WikiMultiHopQA, 505 questions are solved by the oracle but not by unfiltered search, and TAE-R solves only 10 of them, because its features predict whether the evidence will stay inside a topic but not whether removing the other topics will help the ranking. Features that capture this second effect, such as the scores of a cross-encoder reranker or the first reasoning step of the language model, could allow a router to recover part of this gain and to perform better than unfiltered search rather than only matching it.
 

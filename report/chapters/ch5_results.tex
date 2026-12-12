@@ -121,6 +121,7 @@ Complete retrieval is the main driver of correct answers. On 2WikiMultiHopQA wit
 For reference, the unmodified released code, run on the 500 released test questions with the free model, reached 22.0\% exact match and 30.0\% F1. This run is not directly comparable with Table~\ref{tab:em}, because its store contains only about 5,000 passages that include the gold passages of every evaluated question, its topic model was fitted on those same passages, and it used the original grader prompts.
 
 \section{Results with the Stronger Retriever}
+\label{sec:strongret}
 
 Table~\ref{tab:backbone} and Figure~\ref{fig:backbone} show the retrieval results when the E5 encoder and BGE reranker are used inside every method, with the same topics and routing decisions as before.
 
