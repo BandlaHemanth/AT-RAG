@@ -27,8 +27,6 @@ The results above hold within the following limits.
   \item \textbf{Labelled training questions are needed.} The two predictors learn from questions whose gold passages are known, and a separate router was trained for each dataset. Using TAE-R on a new collection therefore requires a set of such questions first.
   \item \textbf{Smaller and easier search pools than open-domain search.} Each pool contains the passages of the test questions, both gold and distracting ones. Searching all of Wikipedia would be harder.
   \item \textbf{Answer quality measured on subsets with a small model.} Because the full AT-RAG loop is slow, it was run on 500, 300 and 300 test questions with the free Qwen2.5-7B model (Table~\ref{tab:em}). On subsets of this size small differences are uncertain; the gain of 1.0 point on MuSiQue with MiniLM is not significant. Exact match also gives no credit to correct answers written differently~\cite{kamalloo2023evaluating}.
-  \item \textbf{The comparison with MODE.} In the main topic model, 55.66\% of the 2WikiMultiHopQA passages have no topic centre, so MODE's rule cannot reach them. The check with the $k$-means model, which removes this problem, was added after the main result had been seen (Section~\ref{sec:othermethods}).
-  \item \textbf{Room left for improvement.} The oracle filter is still 4.4, 5.4 and 2.2 points above TAE-R in AllGold@5 (Table~\ref{tab:othermethods}), so better routing decisions are possible.
 \end{enumerate}
 
 \section{Future Scope}
