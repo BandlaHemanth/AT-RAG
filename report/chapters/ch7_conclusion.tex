@@ -19,19 +19,20 @@ In short, a topic filter for multi-hop questions should decide per question how 
 \section{Limitations}
 \label{sec:limitations}
 
-The results above hold within the following limits.
+The results above hold within the following limits. Each of them also marks a direction for further work (Section~\ref{sec:futurescope}).
 
 \begin{enumerate}
-  \item \textbf{No gain over unfiltered search.} TAE-R stays close to searching the whole collection but does not beat it. With the stronger retriever it is 1.1 and 2.2 points below unfiltered search on 2WikiMultiHopQA and HotpotQA (Section~\ref{sec:strongret}).
-  \item \textbf{No saving in time at this scale.} In the timing test (Section~\ref{sec:latency}) a full scan took less than 8~ms per question, and TAE-R took about 8~ms longer than unfiltered search because it runs its probes first. Restricting the search therefore does not make the system faster here, although the extra time is negligible next to the 16 to 24 seconds of the language model.
-  \item \textbf{Labelled training questions are needed.} The two predictors learn from questions whose gold passages are known, and a separate router was trained for each dataset. Using TAE-R on a new collection therefore requires a set of such questions first.
-  \item \textbf{Smaller and easier search pools than open-domain search.} Each pool contains the passages of the test questions, both gold and distracting ones. Searching all of Wikipedia would be harder.
-  \item \textbf{Answer quality measured on subsets with a small model.} Because the full AT-RAG loop is slow, it was run on 500, 300 and 300 test questions with the free Qwen2.5-7B model (Table~\ref{tab:em}). On subsets of this size small differences are uncertain; the gain of 1.0 point on MuSiQue with MiniLM is not significant. Exact match also gives no credit to correct answers written differently~\cite{kamalloo2023evaluating}.
+  \item \textbf{TAE-R removes the loss of evidence but does not gain from filtering.} A filter can do better than unfiltered search when it removes topics that hold only distracting passages, because the gold passages then rise into the top five; the oracle filter, which knows the gold topics, gains 2 to 5 points in this way (Section~\ref{sec:finalret}). The predictors of TAE-R estimate only whether a route still holds all the gold passages, not whether removing the other topics improves the ranking. TAE-R therefore stays within one point of unfiltered search with MiniLM, and with the stronger retriever it falls 1.11 and 2.23 points below it on 2WikiMultiHopQA and HotpotQA (Section~\ref{sec:strongret}).
+  \item \textbf{No saving in search time.} Probe~2 scans the whole collection once to collect the 20 most similar passages, so in its present form TAE-R never searches less than unfiltered search, and it adds about 8~ms per question (Section~\ref{sec:latency}). This is negligible next to the 16 to 24 seconds of the language model, but a speed benefit on large collections would require the exact scan to be replaced by an approximate index.
+  \item \textbf{The router is trained for one dataset and one retriever.} The two predictors learn from questions whose gold passages are known, and a separate router with its own thresholds was trained for each dataset. The predictors were learned from MiniLM scores; when they were reused unchanged with the E5 encoder and the BGE reranker, TAE-R was no longer equivalent to unfiltered search on two datasets. Applying TAE-R to a new collection or retriever therefore requires labelled questions and retraining.
+  \item \textbf{Only three routes are available.} A question can be sent only to one topic, three topics or the whole collection, and the number three was fixed before TAE-R was run (Section~\ref{sec:whythree}). A question whose evidence lies in two topics still searches three, and one whose evidence lies in four or more topics has to search the whole collection.
+  \item \textbf{The search pools are closed collections.} Each pool contains only the passages of the test questions, gold and distracting, between 21,100 and 66,609 passages. Open-domain search over all of Wikipedia involves many more topics and distractors. The results have not been tested in that setting, where both the evidence loss of a topic filter and the accuracy of the predictors may differ.
 \end{enumerate}
 
 \section{Future Scope}
+\label{sec:futurescope}
 
-The work can be extended in three directions, each of which addresses one of the limitations above.
+The work can be extended in three directions, each of which addresses one or more of the limitations above.
 
 \begin{enumerate}
   \item \textbf{Larger collections.} The search pools used here contain between 21,100 and 66,609 passages. At this size, an exact scan took less than 8~ms per question in the timing test, so topic filtering does not save any time, and TAE-R was judged only on whether it keeps the evidence. In open-domain settings, where a system searches millions of passages, a full scan becomes expensive and restricting the search can reduce the cost considerably, as selective search has shown for large text collections~\cite{kulkarni2015selective}. A natural next step is to evaluate TAE-R on such a collection, possibly with an approximate nearest-neighbour index, and to measure both its accuracy and the time it saves compared with searching everything.

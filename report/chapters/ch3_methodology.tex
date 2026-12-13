@@ -180,6 +180,7 @@ Two results recorded on the 2WikiMultiHopQA validation set (4,576 questions) sho
 \textbf{Evidence that Probe~2 is needed.} The router was also run on the validation set with Probe~1 alone. It reached almost the same AllGold@5 (16.13\% against 16.17\%), but it narrowed the search for only 243 questions, against 822 when both probes were used. Without Probe~2 the router therefore searches the whole collection for almost every question; Probe~2 is what allows it to narrow the search without losing evidence.
 
 \subsection{Why three topics and twenty passages}
+\label{sec:whythree}
 
 The middle route searches three topics. This number was carried over from TAE~V2, which allowed up to three topics, and was fixed in the protocol before TAE-R was run. The data support it: on the validation set, the three topics that hold the most gold passages contain all the gold passages for 96.9\% of questions, whereas a single topic does so for only 36.5\%. Three topics are therefore enough for almost every question while still excluding most of the collection.
 
