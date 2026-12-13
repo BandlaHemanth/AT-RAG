@@ -1,0 +1,132 @@
+% ============================ APPENDIX ============================
+\appendix
+\titleformat{\chapter}[display]{\normalfont\bfseries\centering}{\large APPENDIX \thechapter}{6pt}{\Large}
+\chapter{Experimental Details}
+\label{app:details}
+
+This appendix records settings and intermediate results that support Chapters~\ref{ch:method} to~\ref{ch:results} but are too detailed for the main text. All values are taken from the project protocol and the saved outputs of the runs.
+
+\section{Topic-Model Candidates}
+\label{app:topics}
+
+Five candidate topic models were fixed before any of them was fitted. All were fitted on the same 300,579 topic-fitting passages of 2WikiMultiHopQA (Section~\ref{sec:topicmodel}).
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{H1 to H3 (HDBSCAN on one UMAP projection).} UMAP: cosine metric, 15 neighbours, 5 dimensions, minimum distance 0.0, seed 42. The projection was fitted once and shared, so the three models differ only in clustering. HDBSCAN (Euclidean metric on the projection, ``eom'' cluster selection) used a minimum cluster size and minimum samples of 50/50 (H1), 100/10 (H2) and 100/2 (H3).
+  \item \textbf{K1 and K2 (spherical $k$-means).} Clustering of the normalised 384-dimensional MiniLM vectors with cosine assignment, $k$-means++ initialisation and seed 42, with 100 (K1) and 300 (K2) clusters. These models have no outlier group.
+\end{itemize}
+
+New passages and questions receive a topic by inference only: UMAP transformation followed by HDBSCAN approximate prediction for H1 to H3, as BERTopic does, and the most similar centre for K1 and K2. Table~\ref{tab:app_topics} gives the results of each candidate on the 2WikiMultiHopQA validation set (4,576 questions, 56,655 passages), where unfiltered search reaches an AllGold@5 of 16.28\%.
+
+\begin{table}[htbp]
+\centering
+\caption[Topic-model candidates on the validation set]{Topic-model candidates on the 2WikiMultiHopQA validation set. AllGold@5 and searched share are those of the original single-topic filter. Coverage is the share of questions whose gold passages all lie in one topic, or in the three topics holding the most gold passages.}
+\label{tab:app_topics}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & Topics & \makecell[r]{Outliers\\(\%)} & \makecell[r]{AllGold@5\\(\%)} & \makecell[r]{Searched\\share} & \makecell[r]{One-topic\\coverage (\%)} & \makecell[r]{Three-topic\\coverage (\%)} \\
+\midrule
+H1 & 394 & 47.09 & 4.70 & 0.283 & 32.28 & 96.77 \\
+\textbf{H2} & \textbf{315} & \textbf{56.07} & \textbf{5.22} & \textbf{0.383} & \textbf{36.54} & \textbf{97.64} \\
+H3 & 371 & 57.13 & 6.03 & 0.387 & 35.36 & 96.88 \\
+K1 & 100 & 0 & 3.12 & 0.019 & 16.22 & 91.67 \\
+K2 & 300 & 0 & 1.73 & 0.005 & 8.76 & 84.24 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The selection rule was applied in a fixed order. All five candidates searched at most half of the collection. H3 had the highest AllGold@5 (6.03\%), but H2 (5.22\%) was within the one-point margin, while H1, K1 and K2 were not. H2 and H3 were also within one point on Recall@5 (31.01\% and 30.74\%) and on three-topic coverage (97.64\% and 96.88\%), so the lower searched share decided the choice: H2 (0.383 against 0.387). The two models are therefore treated as practically equivalent. The outlier share of H2 is 56.07\% of the validation passages; in the final 2WikiMultiHopQA pool it is 55.66\%.
+
+\section{Definitions of the TAE-R Features}
+\label{app:features}
+
+Table~\ref{tab:app_features} defines the 15 features. Probe~1 uses the cosine similarities between the question and the 316 topic centres (315 topics and a centre of the outlier passages). Probe~2 uses the 20 passages most similar to the question, found by one exact scan of the pool; for the topic shares, each passage is weighted by its similarity score. Before training, every feature is standardised.
+
+\begin{table}[htbp]
+\centering
+\caption[Definitions of the 15 TAE-R features]{Definitions of the 15 TAE-R features.}
+\label{tab:app_features}
+\small
+\begin{tabularx}{\textwidth}{@{}rlX@{}}
+\toprule
+\# & Feature & Definition \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Probe 1: certainty of the topic model (no passage search)}} \\
+1 & Top similarity & Highest cosine similarity between the question and a topic centre \\
+2 & Margin & Highest minus second-highest centre similarity \\
+3 & Entropy & Entropy of the softmax of all centre similarities (temperature 0.05), divided by the logarithm of the number of topics \\
+4 & Membership strength & HDBSCAN membership strength of the question (0 for $k$-means) \\
+5 & Outlier flag & 1 if the question is assigned to the outlier group, else 0 \\
+6 & Centre agreement & 1 if the nearest centre belongs to the topic assigned to the question, else 0 \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Probe 2: spread of the evidence (one scan, top 20 passages)}} \\
+7 & Leading-topic share & Similarity-weighted share of the most represented topic \\
+8 & Top-three share & Similarity-weighted share of the three most represented topics \\
+9 & Topic spread & Number of distinct topics among the 20 passages, divided by 20 \\
+10 & Outlier share & Fraction of the 20 passages in the outlier group \\
+11 & Top similarity & Similarity of the passage at rank 1 \\
+12 & Similarity drop & Similarity at rank 1 minus similarity at rank 5 \\
+13 & Mean similarity & Mean similarity of the 20 passages \\
+14 & Agreement with Probe 1 & 1 if the leading topic of Probe~2 is the topic of the nearest centre, else 0 \\
+15 & Agreement with assigned topic & 1 if the leading topic of Probe~2 is the topic assigned to the question, else 0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Thresholds and Routes per Dataset}
+\label{app:routes}
+
+The predictors and thresholds were obtained separately for each dataset with the procedure of Section~\ref{sec:justify}. Table~\ref{tab:app_thresholds} lists the thresholds, and Table~\ref{tab:app_routes} shows how the final test questions were routed. A route is called adequate for a question when all the gold passages of that question lie inside it.
+
+\begin{table}[htbp]
+\centering
+\caption[Thresholds of TAE-R for each dataset]{Thresholds of TAE-R for each dataset, chosen on the router-training questions only.}
+\label{tab:app_thresholds}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Dataset & Topic model & Router-training questions & $t_1$ & $t_3$ \\
+\midrule
+2WikiMultiHopQA & H2 & 8,000 & 0.75 & 0.80 \\
+2WikiMultiHopQA & K2 & 8,000 & 0.65 & 0.65 \\
+HotpotQA & H2 settings, refitted & 4,711 & 0.80 & 0.85 \\
+MuSiQue & H2 settings, refitted & 1,538 & 0.75 & 0.75 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption[Routes chosen by TAE-R on the final test sets]{Routes chosen by TAE-R on the final test sets (number of questions, with the share of questions for which the chosen route was adequate).}
+\label{tab:app_routes}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Route & 2WikiMultiHopQA & HotpotQA & MuSiQue \\
+\midrule
+One topic (S1) & 559 (78.9\%) & 79 (87.3\%) & 27 (77.8\%) \\
+Three topics (S3) & 3,038 (89.9\%) & 4,339 (91.9\%) & 894 (86.1\%) \\
+Whole collection & 8,379 & 2,387 & 896 \\
+\midrule
+Total & 11,976 & 6,805 & 1,817 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+TAE-R filtered the search for 30\% of the 2WikiMultiHopQA questions, 65\% of the HotpotQA questions and 51\% of the MuSiQue questions.
+
+\section{Language-Model Settings}
+\label{app:llm}
+
+All end-to-end runs used \texttt{qwen2.5:7b-instruct} with 8-bit weights through Ollama, temperature 0 and seed 42, at most five rounds and five passages per search. The released AT-RAG prompts were used unchanged, except that one sentence was added to each grader prompt, just before the request for a JSON answer:
+
+\begin{itemize}[leftmargin=*]
+  \item hallucination grader: ``Give `yes' if the answer is supported by the facts, and `no' if it is not.''
+  \item answer grader: ``Give `yes' if the answer resolves the question, and `no' if it does not.''
+\end{itemize}
+
+The wording was fixed once, before the comparison, and is the same for all three systems.
+
+The language model was chosen with a rule fixed before the test: a larger model would replace the 7B model only if it needed fewer than 3.5 rounds per question on average and at most 30 seconds per question. The test used 20 set-aside questions with the original code and store. The 7B model needed 4.40 rounds and 14.1 seconds per question on average; the 14B model (\texttt{qwen2.5:14b-instruct}, 4-bit weights) needed 4.90 rounds and 109.9 seconds. The 14B model met neither condition, so the 7B model was used for every end-to-end run.
