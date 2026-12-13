@@ -90,31 +90,36 @@ With the second topic model ($k$-means with 300 clusters), the original filter i
 
 \section{Final Answer Accuracy}
 
-The three systems were then run inside the complete AT-RAG loop with the Qwen2.5-7B model, on 500 test questions of 2WikiMultiHopQA and 300 each of HotpotQA and MuSiQue. Table~\ref{tab:em} gives the exact-match scores for both retrievers.
+The three systems were then run inside the complete AT-RAG loop with the Qwen2.5-7B model, on 500 test questions of 2WikiMultiHopQA and 300 each of HotpotQA and MuSiQue. Table~\ref{tab:em} gives the exact-match and F1 scores for both retrievers.
 
 \begin{table}[t]
 \centering
-\caption[Exact match of the full AT-RAG loop]{Exact match (\%) of the full AT-RAG loop. Only the filter differs between the three systems. * significant at $p<0.05$ (McNemar test, TAE-R against the original)}
+\caption[Exact match and F1 of the full AT-RAG loop]{Exact match (EM) and F1 (\%) of the full AT-RAG loop. Only the filter differs between the three systems. The last row of each block gives the change of TAE-R from the original AT-RAG; * EM difference significant at $p<0.05$ (McNemar test)}
 \label{tab:em}
 \small
-\begin{tabular}{lrrr}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrrrr}
 \toprule
-System & 2Wiki (500) & HotpotQA (300) & MuSiQue (300) \\
+ & \multicolumn{2}{c}{2Wiki (500)} & \multicolumn{2}{c}{HotpotQA (300)} & \multicolumn{2}{c}{MuSiQue (300)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+System & EM & F1 & EM & F1 & EM & F1 \\
 \midrule
-\multicolumn{4}{l}{\emph{MiniLM retriever}} \\
-Original AT-RAG & 17.4 & 29.3 & 7.3 \\
-AT-RAG without filter & 28.8 & 35.7 & 9.3 \\
-\textbf{AT-RAG with TAE-R} & \textbf{29.6} (+12.2*) & \textbf{35.0} (+5.7*) & \textbf{8.3} (+1.0) \\
+\multicolumn{7}{l}{\emph{MiniLM retriever}} \\
+Original AT-RAG & 17.4 & 24.7 & 29.3 & 38.6 & 7.3 & 15.5 \\
+AT-RAG without filter & 28.8 & 36.3 & 35.7 & 46.1 & 9.3 & 17.2 \\
+\textbf{AT-RAG with TAE-R} & \textbf{29.6} & \textbf{36.4} & \textbf{35.0} & \textbf{45.1} & \textbf{8.3} & \textbf{17.7} \\
+TAE-R $-$ original & +12.2* & +11.7 & +5.7* & +6.5 & +1.0 & +2.2 \\
 \midrule
-\multicolumn{4}{l}{\emph{Stronger retriever (E5 + BGE reranker)}} \\
-Original AT-RAG & 23.2 & 31.7 & 8.3 \\
-AT-RAG without filter & 40.6 & 44.0 & 13.3 \\
-\textbf{AT-RAG with TAE-R} & \textbf{40.8} (+17.6*) & \textbf{44.0} (+12.3*) & \textbf{14.0} (+5.7*) \\
+\multicolumn{7}{l}{\emph{Stronger retriever (E5 + BGE reranker)}} \\
+Original AT-RAG & 23.2 & 30.6 & 31.7 & 43.1 & 8.3 & 17.0 \\
+AT-RAG without filter & 40.6 & 47.5 & 44.0 & 55.1 & 13.3 & 23.8 \\
+\textbf{AT-RAG with TAE-R} & \textbf{40.8} & \textbf{48.9} & \textbf{44.0} & \textbf{55.7} & \textbf{14.0} & \textbf{24.3} \\
+TAE-R $-$ original & +17.6* & +18.3 & +12.3* & +12.6 & +5.7* & +7.3 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-With the MiniLM retriever, TAE-R improves exact match by 12.2 points on 2WikiMultiHopQA (interval $[+8.4, +16.0]$; 81 questions gained, 20 lost; $p=6.9\times10^{-10}$) and by 5.7 points on HotpotQA ($p=0.040$). On MuSiQue the retrieval gain is significant but the answer gain of 1.0 point is not ($p=0.70$); all systems are close to the floor on this dataset, and 300 questions are not enough to detect a difference of this size. With the stronger retriever the gains grow to 17.6, 12.3 and 5.7 points and are significant on all three datasets ($p=9\times10^{-15}$, $4\times10^{-5}$ and $0.0015$). In no case is TAE-R significantly different from AT-RAG without a filter.
+With the MiniLM retriever, TAE-R improves exact match by 12.2 points on 2WikiMultiHopQA (interval $[+8.4, +16.0]$; 81 questions gained, 20 lost; $p=6.9\times10^{-10}$) and by 5.7 points on HotpotQA ($p=0.040$). On MuSiQue the retrieval gain is significant but the answer gain of 1.0 point is not ($p=0.70$); all systems are close to the floor on this dataset, and 300 questions are not enough to detect a difference of this size. With the stronger retriever the gains grow to 17.6, 12.3 and 5.7 points and are significant on all three datasets ($p=9\times10^{-15}$, $4\times10^{-5}$ and $0.0015$). In no case is TAE-R significantly different from AT-RAG without a filter. F1, which gives partial credit when an answer is only partly correct, shows the same pattern: TAE-R improves it by 11.7, 6.5 and 2.2 points with MiniLM (interval $[+8.1, +15.4]$ on 2WikiMultiHopQA) and by 18.3, 12.6 and 7.3 points with the stronger retriever.
 
 Complete retrieval is the main driver of correct answers. On 2WikiMultiHopQA with MiniLM, when the first search of the loop found all gold passages, AT-RAG with TAE-R answered 76.8\% of the questions correctly; when it did not, only 20.3\%. All three systems reached the five-round limit for about 97\% of questions, because the 7B graders seldom accept an answer. This affects all systems equally and does not change the comparison.
 

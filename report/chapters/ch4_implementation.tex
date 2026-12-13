@@ -68,7 +68,7 @@ To compare the filters inside the full system, the AT-RAG loop was re-implemente
 
 Running the released code with the free model revealed one practical problem. The grader prompts ask for ``yes'' or ``no'' without saying which answer means that the output is acceptable. With the 7B model, the hallucination grader answered ``no'' in 21 of 22 calls, so almost every question ran until the round limit. One clarifying sentence was therefore added to each grader prompt. The change was made once, before the comparison, and is the same for all three systems. The pipeline also uses temperature 0 and a fixed seed, resets its state for each question, records a failed question as wrong rather than reusing an earlier answer, and caches every language-model call so that an interrupted run can continue without changing results.
 
-A short test on 20 set-aside questions was used to choose the language model. A 14B model needed about 110 seconds per question, far above the planned limit of 30 seconds, so the 7B model was used for all runs.
+A short test on 20 set-aside questions was used to choose the language model. A 14B model needed about 110 seconds per question, far above the planned limit of 30 seconds, so the 7B model was used for all runs. The exact grader sentences and the result of this test are given in Appendix~\ref{app:llm}.
 
 \section{Faithful Reproduction}
 
